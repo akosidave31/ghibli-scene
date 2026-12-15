@@ -377,6 +377,10 @@ poly("g_ribbon", [(-0.01, 1.18, 0.1), (0.05, 1.18, 0.1), (0.07, 0.95, 0.1), (0.0
 disc("g_skin", 0, 0.95, 0.02, 0.11, 0.13)        # neck
 disc("g_skin", 0, 1.08, 0.03, 0.14, 0.12)        # head
 
+# girl's shadow: soft low-contrast flat disc
+flat("g_shadow", "2a4a2a")  # dark green, alpha=1.0 (default)
+disc("g_shadow", 0, 0.02, 0, 0.175, 0.06)
+
 def ease(t, a, b):
     u = min(1, max(0, (t-a)/(b-a)))
     return u*u*(3-2*u)
@@ -389,6 +393,8 @@ def body(t):
     return (x, 0.03*abs(math.sin(ph))*mv, z)
 for part in ("dress", "skin", "hair", "lock", "hat", "band", "ribbon"):
     track("m_g_"+part, "translation", body)
+# girl's shadow follows x,z only
+track("m_g_shadow", "translation", lambda t: (body(t)[0], 0, body(t)[2]))
 for side, k in (("L", 1), ("R", -1)):
     def leg(t, k=k):
         x, z, ph, mv = walk(t)
@@ -437,11 +443,16 @@ for i in range(18):
 
 # butterflies with flapping wings
 homes = [(-1.3, 1.5, 3.0, "ffd23f"), (-0.6, 2.2, 2.5, "ff9a3c"), (0.9, 1.7, 3.5, "fff8e8"), (-2.6, 1.2, 3.2, "ff9a3c")]
+wing_colors = ["ffaa44", "ffe8c0", "ffd480", "ffb840"]  # orange/cream tints
 for k, (hx, hy, hz, col) in enumerate(homes):
-    flat("bw%d" % k, col); clone("bb%d" % k, "trim")
+    flat("bw%d" % k, wing_colors[k]); clone("bb%d" % k, "trim")
     for side, tag in ((-1, "L"), (1, "R")):
         m = "bw%d%s" % (k, tag); clone(m, "bw%d" % k)
-        poly(m, [(0, 0, 0), (side*0.14, 0.15, 0), (side*0.23, 0.1, 0), (side*0.14, 0.0, 0), (side*0.18, -0.1, 0), (side*0.07, -0.12, 0)])
+        # wider wing (~0.2 long) with darker dot near root
+        poly(m, [(0, 0, 0), (side*0.12, 0.18, 0), (side*0.22, 0.12, 0), (side*0.12, 0.0, 0), (side*0.16, -0.12, 0), (side*0.06, -0.14, 0)])
+        # darker dot near wing root
+        flat("bwdot%d%s" % (k, tag), "cc6622")
+        disc("bwdot%d%s" % (k, tag), side*0.06, 0.04, 0.001, 0.02, 0.02, 6)
     disc("bb%d" % k, 0, 0, 0.02, 0.022, 0.09, 8)
     def fly(t, k=k, hx=hx, hy=hy, hz=hz):
         return (hx+0.6*math.sin(0.8*t+k*1.7), hy+0.25*math.sin(1.9*t+k)+0.05*math.sin(11*t+k), hz)
@@ -449,6 +460,7 @@ for k, (hx, hy, hz, col) in enumerate(homes):
         track(part, "translation", fly)
     for tag in ("L", "R"):
         track("m_bw%d%s" % (k, tag), "scale", lambda t, k=k: (0.2+0.8*abs(math.cos(10*t+k)), 1, 1))
+        track("m_bwdot%d%s" % (k, tag), "translation", fly)
 
 def push(t):
     u = t/DUR; u = u*u*(3-2*u)
