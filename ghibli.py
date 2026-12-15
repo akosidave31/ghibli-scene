@@ -8,6 +8,14 @@ os.makedirs(GEO, exist_ok=True)
 CAM = np.array([0, 3.0, 15.0])
 FPS, DUR = 24, 9
 
+# quick-still mode
+STILL = os.environ.get("STILL")
+if STILL:
+    try:
+        STILL_AT = float(STILL)
+    except ValueError:
+        STILL_AT = None
+
 def C(h):  # hex colour to linear RGB
     v = [int(h[i:i+2], 16)/255 for i in (0, 2, 4)]
     return [round(x/12.92 if x <= 0.04045 else ((x+0.055)/1.055)**2.4, 5) for x in v]
@@ -75,6 +83,8 @@ Closure lit(ShadingContext ctx, Inputs inputs, Lighting light){
   col=lerp(col,col*float3(1.4,1.3,0.85),hi*inputs.hi);
   col*=1.0+(dab(p*inputs.grain*2.0)-0.5)*0.22;
   col*=lerp(float3(0.92,0.97,1.08),float3(1.08,1.02,0.9),dab(p*inputs.grain*0.7+5.0));
+  float rim = pow(1.0 - saturate(dot(ctx.NORMAL, ctx.incoming)), 3.0);
+  col += float3(1.0, 0.85, 0.5) * rim * 0.18 * inputs.hi;
   return unlit(col*(1.0+(fbm(p*inputs.grain*0.4+3.1)-0.5)*0.2));
 }
 """
@@ -304,6 +314,12 @@ for dx in (-0.09, 0.09):
     tri("cathead", (dx-0.06, 0.17, 1.78), (dx+0.06, 0.17, 1.78), (dx*1.3, 0.32, 1.78))
 for dx in (-0.05, 0.05):
     disc("cateyes", dx, 0.12, 1.8, 0.015, 0.022, 8)
+# cat contact shadow (static)
+flat("c_shadow1", "6a9a45", alpha=0.25); flat("c_shadow2", "3f7a45", alpha=0.35)
+disc("c_shadow1", CATX, 0.03, 1.75, 0.22, 0.11)
+disc("c_shadow2", CATX, 0.03, 1.75, 0.10, 0.05)
+nodes.append({"name": "c_shadow1", "type": "mesh", "geometry": "m_c_shadow1", "materials": ["c_shadow1"]})
+nodes.append({"name": "c_shadow2", "type": "mesh", "geometry": "m_c_shadow2", "materials": ["c_shadow2"]})
 for _ in range(260):   # tall grass in front
     x, z = random.uniform(-8, 8), random.uniform(4, 7.5)
     if blocked(x, z): continue
@@ -366,6 +382,12 @@ poly("g_ribbon", [(-0.01, 1.18, 0.1), (0.05, 1.18, 0.1), (0.07, 0.95, 0.1), (0.0
 disc("g_skin", 0, 0.95, 0.02, 0.11, 0.13)        # neck
 disc("g_skin", 0, 1.08, 0.03, 0.14, 0.12)        # head
 
+# girl contact shadows (move with body)
+clone("g_shadow1", "flat", mist="ffffff", h=0.0, alpha=0.25)
+clone("g_shadow2", "flat", mist="ffffff", h=0.0, alpha=0.35)
+disc("g_shadow1", 0, 0.03, 0, 0.22, 0.11)
+disc("g_shadow2", 0, 0.03, 0, 0.10, 0.05)
+
 def ease(t, a, b):
     u = min(1, max(0, (t-a)/(b-a)))
     return u*u*(3-2*u)
@@ -378,6 +400,9 @@ def body(t):
     return (x, 0.03*abs(math.sin(ph))*mv, z)
 for part in ("dress", "skin", "hair", "lock", "hat", "band", "ribbon"):
     track("m_g_"+part, "translation", body)
+# girl contact shadows follow x,z only
+track("m_g_shadow1", "translation", lambda t: (body(t)[0], 0, body(t)[2]))
+track("m_g_shadow2", "translation", lambda t: (body(t)[0], 0, body(t)[2]))
 for side, k in (("L", 1), ("R", -1)):
     def leg(t, k=k):
         x, z, ph, mv = walk(t)
@@ -471,9 +496,22 @@ json.dump({"version": 2, "programs": programs, "materials": materials, "buffers"
           open(os.path.join(OUT, "ghibli.json"), "w"))
 print("scene written", flush=True)
 
+# ------------------------------------------------------------------ quick-still mode
+if STILL_AT is not None:
+    import subprocess
+    VORK = os.environ.get("VORK_BIN", "/root/.local/bin/vork")
+    if VORK:
+        subprocess.run([VORK, "render", os.path.join(OUT, "ghibli.json"), "--profile", "std/final",
+                        "--at", str(STILL_AT), "--out", "/content/still.png"], check=True)
+    else:
+        print("STILL DONE (VORK_BIN not set; skipped render)", flush=True)
+        raise SystemExit(0)
+    print("STILL DONE", flush=True)
+    raise SystemExit(0)
+
 # ------------------------------------------------------------------ render
 import subprocess, wave
-VORK = os.environ.get("VORK_BIN")
+VORK = os.environ.get("VORK_BIN", "/root/.local/bin/vork")
 if VORK:
     subprocess.run([VORK, "render", os.path.join(OUT, "ghibli.json"), "--profile", "std/final",
                     "--out", os.path.join(OUT, "ghibli_silent.mp4")], check=True)
