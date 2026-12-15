@@ -315,7 +315,7 @@ for dx in (-0.09, 0.09):
 for dx in (-0.05, 0.05):
     disc("cateyes", dx, 0.12, 1.8, 0.015, 0.022, 8)
 # cat contact shadow (static)
-flat("c_shadow1", "6a9a45", alpha=0.25); flat("c_shadow2", "3f7a45", alpha=0.35)
+flat("c_shadow1", "6a9a45"); flat("c_shadow2", "3f7a45")
 disc("c_shadow1", CATX, 0.03, 1.75, 0.22, 0.11)
 disc("c_shadow2", CATX, 0.03, 1.75, 0.10, 0.05)
 nodes.append({"name": "c_shadow1", "type": "mesh", "geometry": "m_c_shadow1", "materials": ["c_shadow1"]})
@@ -383,8 +383,8 @@ disc("g_skin", 0, 0.95, 0.02, 0.11, 0.13)        # neck
 disc("g_skin", 0, 1.08, 0.03, 0.14, 0.12)        # head
 
 # girl contact shadows (move with body)
-clone("g_shadow1", "flat", mist="ffffff", h=0.0, alpha=0.25)
-clone("g_shadow2", "flat", mist="ffffff", h=0.0, alpha=0.35)
+clone("g_shadow1", "flat", mist="ffffff", h=0.0)
+clone("g_shadow2", "flat", mist="ffffff", h=0.0)
 disc("g_shadow1", 0, 0.03, 0, 0.22, 0.11)
 disc("g_shadow2", 0, 0.03, 0, 0.10, 0.05)
 
