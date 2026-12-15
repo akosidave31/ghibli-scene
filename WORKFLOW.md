@@ -1,0 +1,81 @@
+# Ghibli scene workflow
+
+**Legend:** [TERMUX] = Termux shell · [COLAB] = Colab cell · [CLAUDE CODE] = prompt for Claude Code
+
+## The loop
+Diagram (mermaid):
+flowchart LR
+  A[Termux: Claude Code edits ghibli.py] --> B[Termux: syntax check, commit, push]
+  B --> C[Colab: clone repo]
+  C --> D[Colab: STILL=6 still render]
+  D --> E[Phone: look at screenshot]
+  E -->|good| F[Next round]
+  E -->|broken| G[Termux: git revert HEAD, push]
+  G --> A
+  F --> A
+
+## Where each step runs
+Table with columns Step | Where | Command:
+- Edit one change | Termux, Claude Code | prompt "Edit only ghibli.py"
+- Syntax check | Termux | python -c "import ast; ast.parse(open('ghibli.py').read()); print('syntax OK')"
+- Save | Termux | git add -A && git commit -m "<short message>" && git push
+- Get the new code | Colab | %cd /content then rm -rf ghibli-scene and git clone -q https://github.com/akosidave31/ghibli-scene
+- Still preview (about 1 min) | Colab | !STILL=6 VORK_BIN=/root/.local/bin/vork python ghibli-scene/ghibli.py
+- Show still | Colab | IPython Image on /content/still.png
+- Full film with sound (about 5 min) | Colab | python ghibli-scene/ghibli.py, then copy /root/ghibli-scene/output/ghibli_final.mp4 to /content and download
+- Undo last round | Termux | git revert HEAD && git push
+
+## Adding a new object
+Diagram (mermaid):
+flowchart TD
+  M[1. Material: toon, flat or clone] --> G[2. Geometry: tri, poly, disc or box into M]
+  G --> N[3. Node: static, or move it with an animation track]
+  N --> T{Animated?}
+  T -->|yes| TR[Track path must be nodes m_NAME, same name as the node]
+  T -->|no| S[Skip]
+  TR --> C[4. Syntax check and still render]
+  S --> C
+
+## Rules
+- One visible change per round.
+- Every animation track must name an existing node.
+- Each per-object material slows the render, so reuse materials where you can.
+- Always render a still before the full film.
+- Keep ghibli.py as the only scene file. Do not split it.
+- Never add Co-Authored-By or Claude-Session lines to commits.
+
+## Copy-paste prompts
+[CLAUDE CODE] Start session:
+```
+Read CLAUDE.md and WORKFLOW.md, then wait for my change.
+```
+
+[CLAUDE CODE] One change:
+```
+Edit only ghibli.py. Do not run any commands. <describe one change>. Keep everything else identical and show a short diff summary.
+```
+
+[TERMUX] Check and save:
+```
+cd ~/ghibli-scene && python -c "import ast; ast.parse(open('ghibli.py').read()); print('syntax OK')" && git add -A && git commit -m "<message>" && git push
+```
+
+[COLAB] Still preview:
+```
+%cd /content
+!rm -rf ghibli-scene && git clone -q https://github.com/akosidave31/ghibli-scene
+!STILL=6 VORK_BIN=/root/.local/bin/vork python ghibli-scene/ghibli.py
+```
+Then show /content/still.png with IPython Image.
+
+[COLAB] Full film:
+```
+!python ghibli-scene/ghibli.py
+!cp /root/ghibli-scene/output/ghibli_final.mp4 /content/ghibli_final.mp4
+```
+Then download with `from google.colab import files; files.download('/content/ghibli_final.mp4')`.
+
+[TERMUX] Undo last round:
+```
+cd ~/ghibli-scene && git revert --no-edit HEAD && git push
+```

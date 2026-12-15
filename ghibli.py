@@ -29,7 +29,7 @@ float dab(float2 p){ int2 i=int2(floor(p)); float best=9.0, v=0.5;
 """
 
 SKY = """
-struct Inputs { float3 top=float3(0.1,0.3,0.7); float3 low=float3(0.5,0.75,0.85);
+struct Inputs { float3 top=float3(0.1,0.3,0.7); float3 low=float3(0.55,0.78,0.88);
   float3 white=float3(1,0.95,0.87); float3 shade=float3(0.55,0.65,0.8); };
 static const float3 K[13]={float3(-0.14,0.07,0.09),float3(-0.03,0.06,0.08),float3(-0.23,0.055,0.065),
   float3(0.06,0.045,0.055),float3(-0.12,0.15,0.085),float3(-0.05,0.13,0.065),float3(-0.19,0.13,0.055),
@@ -378,7 +378,7 @@ disc("g_skin", 0, 0.95, 0.02, 0.11, 0.13)        # neck
 disc("g_skin", 0, 1.08, 0.03, 0.14, 0.12)        # head
 
 # girl's shadow: soft low-contrast flat disc
-flat("g_shadow", "2a4a2a")  # dark green, alpha=1.0 (default)
+flat("g_shadow", "4a7a3a")  # soft mid green, alpha=1.0 (default)
 disc("g_shadow", 0, 0.02, 0, 0.175, 0.06)
 
 def ease(t, a, b):
@@ -442,16 +442,15 @@ for i in range(18):
                    "keys": [[round(t, 5), [round(a+(b-a)*ph(t)**1.5, 5) for a, b in zip(white, sky)]] for t in times]})
 
 # butterflies with flapping wings
-homes = [(-1.3, 1.5, 3.0, "ffd23f"), (-0.6, 2.2, 2.5, "ff9a3c"), (0.9, 1.7, 3.5, "fff8e8"), (-2.6, 1.2, 3.2, "ff9a3c")]
-wing_colors = ["ffaa44", "ffe8c0", "ffd480", "ffb840"]  # orange/cream tints
+homes = [(-1.3, 1.5, 3.0, "ff8a2a"), (-0.6, 2.2, 2.5, "fff0c8"), (0.9, 1.7, 3.5, "ff8a2a"), (-2.6, 1.2, 3.2, "fff0c8")]
 for k, (hx, hy, hz, col) in enumerate(homes):
-    flat("bw%d" % k, wing_colors[k]); clone("bb%d" % k, "trim")
+    flat("bw%d" % k, col); clone("bb%d" % k, "trim")
     for side, tag in ((-1, "L"), (1, "R")):
         m = "bw%d%s" % (k, tag); clone(m, "bw%d" % k)
         # wider wing (~0.2 long) with darker dot near root
         poly(m, [(0, 0, 0), (side*0.12, 0.18, 0), (side*0.22, 0.12, 0), (side*0.12, 0.0, 0), (side*0.16, -0.12, 0), (side*0.06, -0.14, 0)])
         # darker dot near wing root
-        flat("bwdot%d%s" % (k, tag), "cc6622")
+        flat("bwdot%d%s" % (k, tag), "7a3010")
         disc("bwdot%d%s" % (k, tag), side*0.06, 0.04, 0.001, 0.02, 0.02, 6)
     disc("bb%d" % k, 0, 0, 0.02, 0.022, 0.09, 8)
     def fly(t, k=k, hx=hx, hy=hy, hz=hz):
@@ -459,8 +458,9 @@ for k, (hx, hy, hz, col) in enumerate(homes):
     for part in ("m_bb%d" % k, "m_bw%dL" % k, "m_bw%dR" % k):
         track(part, "translation", fly)
     for tag in ("L", "R"):
-        track("m_bw%d%s" % (k, tag), "scale", lambda t, k=k: (0.2+0.8*abs(math.cos(10*t+k)), 1, 1))
+        track("m_bw%d%s" % (k, tag), "scale", lambda t, k=k: (0.4+1.6*abs(math.cos(10*t+k)), 2.0, 2.0))
         track("m_bwdot%d%s" % (k, tag), "translation", fly)
+        track("m_bwdot%d%s" % (k, tag), "scale", lambda t: (2.0, 2.0, 2.0))
 
 def push(t):
     u = t/DUR; u = u*u*(3-2*u)
