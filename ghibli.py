@@ -476,6 +476,13 @@ print("scene written", flush=True)
 # ------------------------------------------------------------------ render
 import subprocess, wave
 VORK = os.environ.get("VORK_BIN")
+
+STILL = os.environ.get("STILL")
+if STILL:
+    subprocess.run([VORK, "render", os.path.join(OUT, "ghibli.json"), "--profile", "std/final", "--at", STILL, "--set", "resolution=960x540", "--out", "/content/still.png"], check=True)
+    print("STILL DONE", flush=True)
+    raise SystemExit(0)
+
 if VORK:
     subprocess.run([VORK, "render", os.path.join(OUT, "ghibli.json"), "--profile", "std/final",
                     "--out", os.path.join(OUT, "ghibli_silent.mp4")], check=True)
