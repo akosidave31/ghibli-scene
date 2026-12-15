@@ -59,6 +59,8 @@ float3 displace(DisplacementContext ctx, Inputs inputs){
   float3 p=ctx.POSITION;
   float w=inputs.top>0.0 ? max(0.0,inputs.top-p.y) : max(0.0,p.y);
   float a=sin(ctx.time*1.8+p.x*1.1+p.z*0.7)+0.35*sin(ctx.time*4.3+p.x*3.7+p.y*2.9);
+  // gust wave traveling left-to-right across meadow
+  a += 0.25*sin(p.x*0.35 - ctx.time*1.4);
   return float3(inputs.sway*w*a,0.0,0.0);
 }
 Closure surface(ShadingContext ctx, Inputs inputs){ Closure c={}; c.specular_weight=0.0; return c; }
@@ -106,6 +108,9 @@ Closure surface(ShadingContext ctx, Inputs inputs){
   if(inputs.mist_h>0.0) c=lerp(inputs.mist,c,smoothstep(0.0,inputs.mist_h,p.y));
   if(inputs.mist_h>0.0) c*=1.0+(dab(p.xy*float2(1.7,2.6))-0.5)*0.24*smoothstep(0.5,3.0,p.y);
   else c*=1.0+(dab(p.xy*14.0)-0.5)*0.1;
+  // soft depth haze: blend toward pale blue-white near horizon
+  float haze = smoothstep(-0.15, 0.15, p.y) * smoothstep(-40.0, -10.0, p.z);
+  c = lerp(c, float3(0.85, 0.92, 1.0), haze * 0.35);
   return unlit(c,inputs.alpha);
 }
 """
