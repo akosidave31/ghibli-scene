@@ -2,7 +2,9 @@
 import json, math, random, os
 import numpy as np
 random.seed(11)
-os.makedirs("/content/frame/geo", exist_ok=True)
+OUT = os.path.expanduser("~/ghibli-scene/output")
+GEO = os.path.join(OUT, "geo")
+os.makedirs(GEO, exist_ok=True)
 CAM = np.array([0, 3.0, 15.0])
 FPS, DUR = 24, 9
 
@@ -360,6 +362,10 @@ rect("g_band", -0.165, 1.19, 0.165, 1.235, 0.09)
 poly("g_ribbon", [(0.03, 1.18, 0.1), (0.09, 1.18, 0.1), (0.17, 0.99, 0.1), (0.11, 1.02, 0.1)])
 poly("g_ribbon", [(-0.01, 1.18, 0.1), (0.05, 1.18, 0.1), (0.07, 0.95, 0.1), (0.01, 0.99, 0.1)])
 
+# head/neck for g_skin
+disc("g_skin", 0, 0.95, 0.02, 0.11, 0.13)        # neck
+disc("g_skin", 0, 1.08, 0.03, 0.14, 0.12)        # head
+
 def ease(t, a, b):
     u = min(1, max(0, (t-a)/(b-a)))
     return u*u*(3-2*u)
@@ -442,7 +448,7 @@ track("cam", "translation", push)
 for mat, (P, N) in M.items():
     for key, arr, typ in [("p", np.array(P, np.float32), "vec3"), ("n", np.array(N, np.float32), "vec3"),
                           ("i", np.arange(len(P), dtype=np.uint32), "u32")]:
-        arr.tofile(f"/content/frame/geo/{mat}_{key}.bin")
+        arr.tofile(os.path.join(GEO, f"{mat}_{key}.bin"))
         buffers[f"{mat}_{key}"] = {"file": f"geo/{mat}_{key}.bin", "type": typ, "count": len(arr)}
     geometry["m_"+mat] = {"attributes": {"POSITION": f"{mat}_p", "NORMAL": f"{mat}_n"}, "indices": f"{mat}_i"}
     node = {"name": "m_"+mat, "type": "mesh", "geometry": "m_"+mat, "materials": [mat]}
@@ -462,13 +468,18 @@ json.dump({"version": 2, "programs": programs, "materials": materials, "buffers"
            "geometry": geometry, "nodes": nodes, "animation": [{"name": "wind", "tracks": tracks}],
            "render": {"resolution": [1280, 720], "duration": DUR, "fps": FPS},
            "composition": {"space": "3d", "view": {"program": "std/standard"}}},
-          open("/content/frame/ghibli.json", "w"))
+          open(os.path.join(OUT, "ghibli.json"), "w"))
 print("scene written", flush=True)
 
 # ------------------------------------------------------------------ render
 import subprocess, wave
-subprocess.run(["/root/.local/bin/vork", "render", "/content/frame/ghibli.json", "--profile", "std/final",
-                "--out", "/content/ghibli_silent.mp4"], check=True)
+VORK = os.environ.get("VORK_BIN")
+if VORK:
+    subprocess.run([VORK, "render", os.path.join(OUT, "ghibli.json"), "--profile", "std/final",
+                    "--out", os.path.join(OUT, "ghibli_silent.mp4")], check=True)
+else:
+    print("Scene generated. Rendering skipped: VORK_BIN is not set.", flush=True)
+    raise SystemExit(0)
 
 # ------------------------------------------------------------------ sound (all synthesised, original melody)
 SR = 44100
@@ -528,10 +539,10 @@ for at, chord in [(0.0, (55, 62, 71)), (2.0, (52, 59, 67)), (4.0, (48, 55, 64)),
 fade = np.minimum(1, t/0.3)*np.minimum(1, (DUR-t)/0.9)
 mix *= fade[:, None]
 mix *= 0.8/np.abs(mix).max()
-with wave.open("/content/sound.wav", "wb") as f:
+with wave.open(os.path.join(OUT, "sound.wav"), "wb") as f:
     f.setnchannels(2); f.setsampwidth(2); f.setframerate(SR)
     f.writeframes((mix*32767).astype(np.int16).tobytes())
 
-subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", "/content/ghibli_silent.mp4", "-i", "/content/sound.wav",
-                "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "/content/ghibli_final.mp4"], check=True)
+subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", os.path.join(OUT, "ghibli_silent.mp4"), "-i", os.path.join(OUT, "sound.wav"),
+                "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", os.path.join(OUT, "ghibli_final.mp4")], check=True)
 print("DONE: /content/ghibli_final.mp4")
