@@ -50,6 +50,9 @@ float3 environment(EnvironmentContext ctx, Inputs inputs){
   float3 cloud=lerp(inputs.shade,inputs.white,smoothstep(-0.007,0.007,h));
   cloud=lerp(cloud,lerp(inputs.shade,inputs.white,0.55),smoothstep(0.48,0.66,fbm(q*38.0))*0.75);
   cloud=lerp(cloud,cloud*float3(1.0,0.93,0.92),1.0-smoothstep(0.03,0.13,p.y));
+  // darken cloud underside toward cool blue-grey
+  float underside = smoothstep(-0.02, 0.02, d.y);
+  cloud = lerp(cloud, float3(0.62, 0.7, 0.85), underside * 0.35);
   return lerp(col,cloud,smoothstep(-0.002,0.003,m));
 }
 """
@@ -264,10 +267,16 @@ made = 0
 while made < 1100:
     x, z = random.uniform(-10, 10), random.uniform(-6, 10)
     if blocked(x, z): continue
-    mat, hh = random.choice(["grassA", "grassB"]), random.uniform(0.1, 0.3)
-    for _ in range(9):
-        bx, bz, h = x+random.uniform(-0.14, 0.14), z+random.uniform(-0.08, 0.08), hh*random.uniform(0.5, 1.2)
-        tri(mat, (bx-0.022, 0, bz), (bx+0.022, 0, bz), (bx+h*random.uniform(0.1, 0.55), h, bz), (-0.3, 0.8, 0.5))
+    base_mat = random.choice(["grassA", "grassB"])
+    base_sun = materials[base_mat]["inputs"]["sun"]
+    base_shade = materials[base_mat]["inputs"]["shade"]
+    tip = [min(1.0, c*1.4) for c in base_sun]  # lighter tip
+    clone("gblade"+str(made), base_mat, sun=tip)
+    n_blades = random.randint(6, 9)
+    for _ in range(n_blades):
+        bx, bz = x+random.uniform(-0.14, 0.14), z+random.uniform(-0.08, 0.08)
+        h = random.uniform(0.1, 0.45)
+        tri("gblade"+str(made), (bx-0.022, 0, bz), (bx+0.022, 0, bz), (bx+h*random.uniform(0.1, 0.55), h, bz), (-0.3, 0.8, 0.5))
     made += 1
 made = 0
 while made < 70:
