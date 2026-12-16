@@ -457,8 +457,8 @@ def ease(t, a, b):
     u = min(1, max(0, (t-a)/(b-a)))
     return u*u*(3-2*u)
 def walk(t):
-    e, s = ease(t, 0.5, 5.6), ease(t, 6.6, 7.5)   # to the door, then into the doorway
-    mv = max(min(1, 9*v*(1-v)) for v in (min(1, max(0, (t-0.5)/5.1)), min(1, max(0, (t-6.6)/0.9))))
+    e, s = ease(t, 0.5, 7.0), ease(t, 7.0, 9.0)   # to the door, then into the doorway (inside by 9s)
+    mv = max(min(1, 9*v*(1-v)) for v in (min(1, max(0, (t-0.5)/6.5)), min(1, max(0, (t-7.0)/2.0))))
     return (0.1+2.05*e, 3.8-2.25*e-0.27*s, (3.04*e+0.27*s)/0.23*math.pi, mv)
 def body(t):
     x, z, ph, mv = walk(t)
@@ -484,10 +484,10 @@ for tag, k in (("L", -1), ("R", 1)):
     track("m_g_arm"+tag, "translation", shoulder)
     track("m_g_arm"+tag, "rotation", swing)
 
-# the door swings open and the cat tilts its head to watch
+# the door swings open and the cat tilts its head to watch; door closes behind her by 9.5s
 for part in ("m_door", "m_knob"):
     track(part, "translation", lambda t: (1.75, 0, 0))
-    track(part, "scale", lambda t: (1-0.78*ease(t, 5.7, 6.6), 1, 1))
+    track(part, "scale", lambda t: (1-0.78*ease(t, 5.7, 6.6) + 0.78*ease(t, 9.0, 9.5), 1, 1))
 def tilt(t):
     a = 0.35*ease(t, 5.9, 6.5)
     return (0, 0, math.sin(a/2), math.cos(a/2))
