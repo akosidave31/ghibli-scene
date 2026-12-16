@@ -65,8 +65,10 @@ Edit only ghibli.py. Do not run any commands. <describe one change>. Keep everyt
 [COLAB] Session setup:
 ```
 %cd /content
-# Run once per new Colab session
-# Installs vork if needed, sets up paths
+!nvidia-smi -L
+!git clone -q https://github.com/voyager-so/vork /content/vork
+!cd /content/vork && bash install.sh
+!ls -l /root/.local/bin/vork
 ```
 
 [TERMUX] Check and save:

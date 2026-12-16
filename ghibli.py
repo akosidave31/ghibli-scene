@@ -442,23 +442,33 @@ for i in range(18):
                    "keys": [[round(t, 5), [round(a+(b-a)*ph(t)**1.5, 5) for a, b in zip(white, sky)]] for t in times]})
 
 # butterflies with flapping wings
-homes = [(-1.3, 1.5, 3.0, "ff8a2a"), (-0.6, 2.2, 2.5, "fff0c8"), (0.9, 1.7, 3.5, "ff8a2a"), (-2.6, 1.2, 3.2, "fff0c8")]
-for k, (hx, hy, hz, col) in enumerate(homes):
-    flat("bw%d" % k, col); clone("bb%d" % k, "trim")
+homes = [(-1.3, 1.5, 3.0), (-0.6, 2.2, 2.5), (0.9, 1.7, 3.5), (-2.6, 1.2, 3.2)]
+WING_COL = "ff7a1a"   # saturated orange
+EDGE_COL = "cc5500"   # darker orange edge
+DOT_COL = "7a3010"    # dark orange-brown dot
+for k, (hx, hy, hz) in enumerate(homes):
+    flat("bw%d" % k, WING_COL); clone("bb%d" % k, "trim")
+    # edge material for wing outline
+    flat("bwe%d" % k, EDGE_COL)
     for side, tag in ((-1, "L"), (1, "R")):
         m = "bw%d%s" % (k, tag); clone(m, "bw%d" % k)
-        # wider wing (~0.2 long) with darker dot near root
-        poly(m, [(0, 0, 0), (side*0.12, 0.18, 0), (side*0.22, 0.12, 0), (side*0.12, 0.0, 0), (side*0.16, -0.12, 0), (side*0.06, -0.14, 0)])
+        me = "bwe%d%s" % (k, tag); clone(me, "bwe%d" % k)
+        # wider wing (~0.2 long) scaled 1.5x, with darker edge behind
+        # edge (slightly larger, drawn first)
+        poly(me, [(0, 0, 0), (side*0.18, 0.27, 0), (side*0.33, 0.18, 0), (side*0.18, 0.0, 0), (side*0.24, -0.18, 0), (side*0.09, -0.21, 0)])
+        # main wing (1.5x scale)
+        poly(m, [(0, 0, 0), (side*0.18, 0.27, 0), (side*0.33, 0.18, 0), (side*0.18, 0.0, 0), (side*0.24, -0.18, 0), (side*0.09, -0.21, 0)])
         # darker dot near wing root
-        flat("bwdot%d%s" % (k, tag), "7a3010")
-        disc("bwdot%d%s" % (k, tag), side*0.06, 0.04, 0.001, 0.02, 0.02, 6)
+        flat("bwdot%d%s" % (k, tag), DOT_COL)
+        disc("bwdot%d%s" % (k, tag), side*0.09, 0.06, 0.001, 0.03, 0.03, 6)
     disc("bb%d" % k, 0, 0, 0.02, 0.022, 0.09, 8)
     def fly(t, k=k, hx=hx, hy=hy, hz=hz):
         return (hx+0.6*math.sin(0.8*t+k*1.7), hy+0.25*math.sin(1.9*t+k)+0.05*math.sin(11*t+k), hz)
-    for part in ("m_bb%d" % k, "m_bw%dL" % k, "m_bw%dR" % k):
+    for part in ("m_bb%d" % k, "m_bw%dL" % k, "m_bw%dR" % k, "m_bwe%dL" % k, "m_bwe%dR" % k):
         track(part, "translation", fly)
     for tag in ("L", "R"):
         track("m_bw%d%s" % (k, tag), "scale", lambda t, k=k: (0.4+1.6*abs(math.cos(10*t+k)), 2.0, 2.0))
+        track("m_bwe%d%s" % (k, tag), "scale", lambda t, k=k: (0.4+1.6*abs(math.cos(10*t+k)), 2.0, 2.0))
         track("m_bwdot%d%s" % (k, tag), "translation", fly)
         track("m_bwdot%d%s" % (k, tag), "scale", lambda t: (2.0, 2.0, 2.0))
 
