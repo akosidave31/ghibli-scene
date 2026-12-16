@@ -123,7 +123,7 @@ Closure surface(ShadingContext ctx, Inputs inputs){
 """
 
 FLAT_PURE = """
-struct Inputs { float3 col=float3(1,1,1); float alpha=1.0; };
+struct Inputs { float3 col=float3(1,1,1); float3 mist=float3(1,1,1); float mist_h=0.0; float alpha=1.0; };
 Closure surface(ShadingContext ctx, Inputs inputs){
   return unlit(inputs.col, inputs.alpha);
 }
