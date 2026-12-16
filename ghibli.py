@@ -294,6 +294,69 @@ while made < 70:
         disc(mat, x+random.uniform(-0.3, 0.3), random.uniform(0.14, 0.27), z+random.uniform(-0.15, 0.15), 0.035, 0.03, 6)
     made += 1
 
+
+# ------------------------------------------------------------------ FOREGROUND FLOWER CLUSTERS
+random.seed(73)
+
+# Dense flower patches in the near foreground
+flower_patches = [
+    (-7.0, -4.0, 1.5, 24),
+    (-3.8, -5.0, 1.2, 20),
+    (0.0, -5.2, 1.4, 22),
+    (4.0, -4.8, 1.4, 23),
+    (7.0, -3.8, 1.5, 24),
+]
+
+for cx, cz, radius, count in flower_patches:
+    for _ in range(count):
+        x = cx + random.uniform(-radius, radius)
+        z = cz + random.uniform(-0.65, 0.65)
+
+        if blocked(x, z):
+            continue
+
+        height = random.uniform(0.28, 0.75)
+        size = random.uniform(0.055, 0.105)
+
+        stem_mat = random.choice(["grassA", "grassB"])
+        lean = random.uniform(-0.12, 0.12)
+
+        tri(
+            stem_mat,
+            (x-0.012, 0, z),
+            (x+0.012, 0, z),
+            (x+lean, height, z),
+            (-0.3, 0.8, 0.5)
+        )
+
+        flower_mat = random.choice([
+            "white", "white", "yellow", "cloth3"
+        ])
+
+        petals = random.randint(6, 8)
+
+        for k in range(petals):
+            a = k * math.tau / petals
+            disc(
+                flower_mat,
+                x + size*0.85*math.cos(a),
+                height + size*0.85*math.sin(a),
+                z + 0.015,
+                size*0.58,
+                size*0.48,
+                8
+            )
+
+        disc(
+            "yellow",
+            x,
+            height,
+            z + 0.025,
+            size*0.32,
+            size*0.32,
+            10
+        )
+
 # ------------------------------------------------------------------ details
 for _ in range(38):   # leaf sprigs around the big tree
     a = random.uniform(0, math.tau)
