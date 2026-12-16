@@ -385,8 +385,8 @@ disc("g_skin", 0, 0.95, 0.02, 0.11, 0.13)        # neck
 disc("g_skin", 0, 1.08, 0.03, 0.14, 0.12)        # head
 
 # girl's shadow: soft low-contrast flat disc
-flat("g_shadow", "4a7a3a")  # soft mid green, alpha=1.0 (default)
-disc("g_shadow", 0, 0.02, 0, 0.175, 0.06)
+flat("g_shadow", "2f5a2a")  # darker green
+disc("g_shadow", 0, 0.02, 0, 0.245, 0.084)
 
 def ease(t, a, b):
     u = min(1, max(0, (t-a)/(b-a)))
