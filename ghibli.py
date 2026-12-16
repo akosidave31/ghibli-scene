@@ -484,10 +484,18 @@ for tag, k in (("L", -1), ("R", 1)):
     track("m_g_arm"+tag, "translation", shoulder)
     track("m_g_arm"+tag, "rotation", swing)
 
-# the door swings open and the cat tilts its head to watch; door closes behind her by 9.5s
+# girl shrinks into the doorway once she reaches it (about 8s), gone by 8.4s
+def vanish(t):
+    s = 1.0 - ease(t, 8.0, 8.4)
+    return (s, s, s)
+for part in ("dress", "skin", "hair", "lock", "hat", "band", "ribbon",
+             "shadow", "legL", "legR", "shoeL", "shoeR", "armL", "armR"):
+    track("m_g_"+part, "scale", vanish)
+
+# the door swings open and the cat tilts its head to watch; door closes behind her by 9.2s
 for part in ("m_door", "m_knob"):
     track(part, "translation", lambda t: (1.75, 0, 0))
-    track(part, "scale", lambda t: (1-0.78*ease(t, 5.7, 6.6) + 0.78*ease(t, 9.0, 9.5), 1, 1))
+    track(part, "scale", lambda t: (1-0.78*ease(t, 5.7, 6.6) + 0.78*ease(t, 8.4, 9.2), 1, 1))
 def tilt(t):
     a = 0.35*ease(t, 5.9, 6.5)
     return (0, 0, math.sin(a/2), math.cos(a/2))
