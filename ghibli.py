@@ -455,9 +455,9 @@ for k, (hx, hy, hz) in enumerate(homes):
         me = "bwe%d%s" % (k, tag); clone(me, "bwe%d" % k)
         # wider wing (~0.2 long) scaled 1.5x, with darker edge behind
         # edge (slightly larger, drawn first)
-        poly(me, [(0, 0, 0), (side*0.18, 0.27, 0), (side*0.33, 0.18, 0), (side*0.18, 0.0, 0), (side*0.24, -0.18, 0), (side*0.09, -0.21, 0)])
+        poly(me, [(0, 0, 0), (side*0.108, 0.162, 0), (side*0.198, 0.108, 0), (side*0.108, 0.0, 0), (side*0.144, -0.108, 0), (side*0.054, -0.126, 0)])
         # main wing (1.5x scale)
-        poly(m, [(0, 0, 0), (side*0.18, 0.27, 0), (side*0.33, 0.18, 0), (side*0.18, 0.0, 0), (side*0.24, -0.18, 0), (side*0.09, -0.21, 0)])
+        poly(m, [(0, 0, 0), (side*0.108, 0.162, 0), (side*0.198, 0.108, 0), (side*0.108, 0.0, 0), (side*0.144, -0.108, 0), (side*0.054, -0.126, 0)])
         # darker dot near wing root
         flat("bwdot%d%s" % (k, tag), DOT_COL)
         disc("bwdot%d%s" % (k, tag), side*0.09, 0.06, 0.001, 0.03, 0.03, 6)

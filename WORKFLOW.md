@@ -83,6 +83,10 @@ cd ~/ghibli-scene && python -c "import ast; ast.parse(open('ghibli.py').read());
 !STILL=6 VORK_BIN=/root/.local/bin/vork python ghibli-scene/ghibli.py
 ```
 Then show /content/still.png with IPython Image.
+```
+from google.colab import files
+files.download('/content/still.png')
+```
 
 [COLAB] Full film:
 ```
