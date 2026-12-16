@@ -474,7 +474,7 @@ track("m_g_shadow", "translation", lambda t: (body(t)[0], 0, body(t)[2]))
 for side, k in (("L", 1), ("R", -1)):
     def leg(t, k=k):
         x, z, ph, mv = walk(t)
-        return (x, 0.09*max(0, k*math.sin(ph))*mv, z)
+        return (x, 0.09*max(0, k*math.sin(ph))*mv, z + cottage_entry(t))
     track("m_g_leg"+side, "translation", leg)
     track("m_g_shoe"+side, "translation", leg)
 for tag, k in (("L", -1), ("R", 1)):
