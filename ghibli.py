@@ -122,8 +122,15 @@ Closure surface(ShadingContext ctx, Inputs inputs){
 }
 """
 
+FLAT_PURE = """
+struct Inputs { float3 col=float3(1,1,1); float alpha=1.0; };
+Closure surface(ShadingContext ctx, Inputs inputs){
+  return unlit(inputs.col, inputs.alpha);
+}
+"""
+
 programs = {k: {"source": COMMON+v} for k, v in
-            {"sky": SKY, "toon": TOON, "ground": GROUND, "flat": FLAT}.items()}
+            {"sky": SKY, "toon": TOON, "ground": GROUND, "flat": FLAT, "flat_pure": FLAT_PURE}.items()}
 materials, buffers, geometry, nodes, M = {}, {}, {}, [], {}
 
 # ------------------------------------------------------------------ helpers
@@ -447,9 +454,12 @@ WING_COL = "ff7a1a"   # saturated orange
 EDGE_COL = "cc5500"   # darker orange edge
 DOT_COL = "7a3010"    # dark orange-brown dot
 for k, (hx, hy, hz) in enumerate(homes):
-    flat("bw%d" % k, WING_COL); clone("bb%d" % k, "trim")
+    flat("bw%d" % k, WING_COL)
+    materials["bw%d" % k]["program"] = "flat_pure"
+    clone("bb%d" % k, "trim")
     # edge material for wing outline
     flat("bwe%d" % k, EDGE_COL)
+    materials["bwe%d" % k]["program"] = "flat_pure"
     for side, tag in ((-1, "L"), (1, "R")):
         m = "bw%d%s" % (k, tag); clone(m, "bw%d" % k)
         me = "bwe%d%s" % (k, tag); clone(me, "bwe%d" % k)
