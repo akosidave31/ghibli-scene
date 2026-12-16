@@ -4,6 +4,7 @@
 
 ## The loop
 Diagram (mermaid):
+```mermaid
 flowchart LR
   START[New session] --> SETUP[Colab setup cell (see Copy-paste prompts)]
   SETUP --> C[Colab: clone repo]
@@ -15,12 +16,13 @@ flowchart LR
   F --> A
   A --> B[Termux: syntax check, commit, push]
   B --> C
+```
 
 ## Where each step runs
 Table with columns Step | Where | Command:
 - Edit one change | Termux, Claude Code | prompt "Edit only ghibli.py"
 - Syntax check | Termux | python -c "import ast; ast.parse(open('ghibli.py').read()); print('syntax OK')"
-- Save | Termux | git add -A && git commit -m "<short message>" && git push
+- Save | Termux | git add -A && git commit -m "[message]" && git push
 - Colab setup | Colab | run once per new session
 - Get the new code | Colab | %cd /content then rm -rf ghibli-scene and git clone -q https://github.com/akosidave31/ghibli-scene
 - Still preview (about 1 min) | Colab | !STILL=6 VORK_BIN=/root/.local/bin/vork python ghibli-scene/ghibli.py
@@ -30,6 +32,7 @@ Table with columns Step | Where | Command:
 
 ## Adding a new object
 Diagram (mermaid):
+```mermaid
 flowchart TD
   M[1. Material: toon, flat or clone] --> G[2. Geometry: tri, poly, disc or box into M]
   G --> N[3. Node: static, or move it with an animation track]
@@ -38,6 +41,7 @@ flowchart TD
   T -->|no| S[Skip]
   TR --> C[4. Syntax check and still render]
   S --> C
+```
 
 ## Rules
 - One visible change per round.
@@ -58,9 +62,16 @@ Read CLAUDE.md and WORKFLOW.md, then wait for my change.
 Edit only ghibli.py. Do not run any commands. <describe one change>. Keep everything else identical and show a short diff summary.
 ```
 
+[COLAB] Session setup:
+```
+%cd /content
+# Run once per new Colab session
+# Installs vork if needed, sets up paths
+```
+
 [TERMUX] Check and save:
 ```
-cd ~/ghibli-scene && python -c "import ast; ast.parse(open('ghibli.py').read()); print('syntax OK')" && git add -A && git commit -m "<message>" && git push
+cd ~/ghibli-scene && python -c "import ast; ast.parse(open('ghibli.py').read()); print('syntax OK')" && git add -A && git commit -m "[message]" && git push
 ```
 
 [COLAB] Still preview:
