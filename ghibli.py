@@ -284,7 +284,7 @@ while made < 1100:
     n_blades = random.randint(6, 9)
     for _ in range(n_blades):
         bx, bz = x+random.uniform(-0.14, 0.14), z+random.uniform(-0.08, 0.08)
-        h = random.uniform(0.1, 0.45)
+        h = random.uniform(0.06, 0.27)
         tri("gblade"+str(made), (bx-0.022, 0, bz), (bx+0.022, 0, bz), (bx+h*random.uniform(0.1, 0.55), h, bz), (-0.3, 0.8, 0.5))
     made += 1
 made = 0
@@ -391,7 +391,7 @@ for _ in range(260):   # tall grass in front
     x, z = random.uniform(-8, 8), random.uniform(4, 7.5)
     if blocked(x, z): continue
     for k in range(7):
-        bx, h = x+random.uniform(-0.15, 0.15), random.uniform(0.2, 0.5)
+        bx, h = x+random.uniform(-0.15, 0.15), random.uniform(0.12, 0.3)
         tri(random.choice(["grassA", "grassB"]), (bx-0.03, 0, z), (bx+0.03, 0, z), (bx+h*random.uniform(0.1, 0.5), h, z), (-0.3, 0.8, 0.5))
 for cx, cy, cz, r in [(-4.8, 5.1, 0.7, 0.7), (-3.7, 4.8, 0.8, 0.55), (-5.4, 3.9, 0.9, 0.5),
                       (7.2, 2.9, -3.2, 0.45), (-9, 1.6, -12, 0.9)]:
@@ -459,7 +459,12 @@ def ease(t, a, b):
 def walk(t):
     e, s = ease(t, 0.5, 7.0), ease(t, 7.0, 9.0)   # to the door, then into the doorway (inside by 9s)
     mv = max(min(1, 9*v*(1-v)) for v in (min(1, max(0, (t-0.5)/6.5)), min(1, max(0, (t-7.0)/2.0))))
-    return (0.1+2.05*e, 3.8-2.25*e-0.27*s, (3.04*e+0.27*s)/0.23*math.pi, mv)
+    # follow stone path: x = -0.4 + 2.6*e + 0.9*sin(4.7*(1-e)), z = 10.2 - 9*e
+    # at e=0: x≈-1.3, z=10.2 (far end); at e=1: x=2.2, z=1.2 (door)
+    x = -0.4 + 2.6*e + 0.9*math.sin(4.7*(1-e))
+    z = 10.2 - 9.0*e - 0.27*s
+    ph = (3.04*e + 0.27*s)/0.23*math.pi
+    return (x, z, ph, mv)
 def cottage_entry(t):
     # Move girl into cottage (negative z, away from camera) between 8.0-8.5
     return -1.0 * ease(t, 8.0, 8.5)
@@ -534,10 +539,10 @@ for k, (hx, hy, hz) in enumerate(homes):
         m = "bw%d%s" % (k, tag); clone(m, "bw%d" % k)
         me = "bwe%d%s" % (k, tag); clone(me, "bwe%d" % k)
         # wider wing (~0.2 long) scaled 1.5x, with darker edge behind
-        # edge (slightly larger, drawn first)
-        poly(me, [(0, 0, 0), (side*0.108, 0.162, 0), (side*0.198, 0.108, 0), (side*0.108, 0.0, 0), (side*0.144, -0.108, 0), (side*0.054, -0.126, 0)])
-        # main wing (1.5x scale)
-        poly(m, [(0, 0, 0), (side*0.108, 0.162, 0), (side*0.198, 0.108, 0), (side*0.108, 0.0, 0), (side*0.144, -0.108, 0), (side*0.054, -0.126, 0)])
+        # edge (slightly larger, drawn first) - scaled 0.5x
+        poly(me, [(0, 0, 0), (side*0.054, 0.081, 0), (side*0.099, 0.054, 0), (side*0.054, 0.0, 0), (side*0.072, -0.054, 0), (side*0.027, -0.063, 0)])
+        # main wing (0.5x scale)
+        poly(m, [(0, 0, 0), (side*0.054, 0.081, 0), (side*0.099, 0.054, 0), (side*0.054, 0.0, 0), (side*0.072, -0.054, 0), (side*0.027, -0.063, 0)])
         # darker dot near wing root
         flat("bwdot%d%s" % (k, tag), DOT_COL)
         disc("bwdot%d%s" % (k, tag), side*0.09, 0.06, 0.001, 0.03, 0.03, 6)
