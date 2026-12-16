@@ -460,9 +460,13 @@ def walk(t):
     e, s = ease(t, 0.5, 7.0), ease(t, 7.0, 9.0)   # to the door, then into the doorway (inside by 9s)
     mv = max(min(1, 9*v*(1-v)) for v in (min(1, max(0, (t-0.5)/6.5)), min(1, max(0, (t-7.0)/2.0))))
     return (0.1+2.05*e, 3.8-2.25*e-0.27*s, (3.04*e+0.27*s)/0.23*math.pi, mv)
+def cottage_entry(t):
+    # Move girl into cottage (negative z, away from camera) between 8.0-8.5
+    return -1.0 * ease(t, 8.0, 8.5)
+
 def body(t):
     x, z, ph, mv = walk(t)
-    return (x, 0.03*abs(math.sin(ph))*mv, z)
+    return (x, 0.03*abs(math.sin(ph))*mv, z + cottage_entry(t))
 for part in ("dress", "skin", "hair", "lock", "hat", "band", "ribbon"):
     track("m_g_"+part, "translation", body)
 # girl's shadow follows x,z only
@@ -484,13 +488,6 @@ for tag, k in (("L", -1), ("R", 1)):
     track("m_g_arm"+tag, "translation", shoulder)
     track("m_g_arm"+tag, "rotation", swing)
 
-# girl shrinks into the doorway once she reaches it (about 8s), gone by 8.4s
-def vanish(t):
-    s = 1.0 - ease(t, 8.0, 8.4)
-    return (s, s, s)
-for part in ("dress", "skin", "hair", "lock", "hat", "band", "ribbon",
-             "shadow", "legL", "legR", "shoeL", "shoeR", "armL", "armR"):
-    track("m_g_"+part, "scale", vanish)
 
 # the door swings open and the cat tilts its head to watch; door closes behind her by 9.2s
 for part in ("m_door", "m_knob"):
