@@ -635,18 +635,32 @@ for at, pan in [(0.2, -0.7), (1.7, 0.6), (3.3, -0.4), (4.6, 0.8), (7.6, -0.6)]: 
         chirp = np.sin(2*np.pi*np.cumsum(f)/SR)*np.sin(np.pi*u/0.09)**2
         add(chirp, at+k*0.13, pan, 0.09)
 
-last = 0
-for i in range(DUR*1000):   # footsteps, taken from the walk itself
+# footsteps: soft, short grass thump with light rustle (~0.15s each)
+# play at each step using walk() phase timing
+last_step = -1
+for i in range(DUR*1000):
     x, z, ph, mv = walk(i/1000)
-    k = int(ph/math.pi)
-    if k != last and mv > 0.05:
-        u = np.arange(int(0.09*SR))/SR
-        add(smooth(rng.standard_normal(len(u)), 18)*np.exp(-u/0.022), i/1000, x/5, 0.55)
-    last = k
+    step_idx = int(ph / math.pi)
+    if step_idx != last_step and mv > 0.05 and step_idx >= 0:
+        u = np.arange(int(0.15*SR))/SR  # 0.15s per step
+        # low gentle thump (60-80 Hz) with light rustle
+        thump = np.sin(2*np.pi*70*u) * np.exp(-u/0.03)
+        rustle = smooth(rng.standard_normal(len(u)), 8) * np.exp(-u/0.05) * 0.3
+        step_sound = (thump + rustle) * np.sin(np.pi*u/0.15)**2
+        add(step_sound, i/1000, x/5, 0.12)  # low volume, panned by x position
+        last_step = step_idx
 
-u = np.arange(int(0.8*SR))/SR   # door creak
+# door creak open (5.7-6.6s)
+u = np.arange(int(0.9*SR))/SR
 creak = np.sin(2*np.pi*np.cumsum(180+120*u+25*np.sin(2*np.pi*23*u))/SR)
-add(smooth(creak*(0.6+0.4*np.sin(2*np.pi*31*u)), 4)*np.sin(np.pi*u/0.8)**2, 5.75, 0.3, 0.12)
+creak_env = smooth(creak*(0.6+0.4*np.sin(2*np.pi*31*u)), 4) * np.sin(np.pi*u/0.9)**2
+add(creak_env, 5.7, 0.3, 0.10)
+
+# door close click (8.4-9.2s) - soft wooden click
+u = np.arange(int(0.12*SR))/SR
+click = np.sin(2*np.pi*220*u) * np.exp(-u/0.015)
+click_env = click * np.sin(np.pi*u/0.12)**2
+add(click_env, 8.4, 0.3, 0.08)
 
 for at, note in [(0.3, 74), (0.8, 79), (1.3, 83), (2.1, 81), (2.6, 79), (3.1, 76), (3.9, 74), (4.4, 76),
                  (4.9, 79), (5.5, 81), (6.4, 83), (6.8, 86), (7.2, 91), (7.8, 86)]:   # music box
