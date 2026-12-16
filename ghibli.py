@@ -644,8 +644,8 @@ else:
     flat("window_light", "ffe8a0")
     # Warm light from window
     nodes += [
-     {"name": "window_light", "type": "light", "shape": "rect", "translation": [-2.1, 0.95, -1.5], "target": [0, 0.95, -1.5],
-      "energy": 4.0, "angle": 1.0, "size": [1.0, 0.5]},
+     {"name": "window_light", "type": "light", "shape": "rectangle", "translation": [-2.1, 0.95, -1.5], "target": [0, 0.95, -1.5],
+      "energy": 4.0, "angle": 1.0, "size": 1.0},
      {"name": "ambient", "type": "light", "shape": "environment", "energy": 0.3,
       "material": {"program": "flat_pure", "inputs": {"col": C("fff8e8")}}},
      {"name": "cam", "type": "camera", "translation": [0, 1.5, 3.5], "target": [0, 0.95, -1.5],
