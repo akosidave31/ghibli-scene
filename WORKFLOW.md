@@ -5,20 +5,23 @@
 ## The loop
 Diagram (mermaid):
 flowchart LR
-  A[Termux: Claude Code edits ghibli.py] --> B[Termux: syntax check, commit, push]
-  B --> C[Colab: clone repo]
+  START[New session] --> SETUP[Colab setup cell (see Copy-paste prompts)]
+  SETUP --> C[Colab: clone repo]
   C --> D[Colab: STILL=6 still render]
   D --> E[Phone: look at screenshot]
   E -->|good| F[Next round]
   E -->|broken| G[Termux: git revert HEAD, push]
-  G --> A
+  G --> A[Termux: Claude Code edits ghibli.py]
   F --> A
+  A --> B[Termux: syntax check, commit, push]
+  B --> C
 
 ## Where each step runs
 Table with columns Step | Where | Command:
 - Edit one change | Termux, Claude Code | prompt "Edit only ghibli.py"
 - Syntax check | Termux | python -c "import ast; ast.parse(open('ghibli.py').read()); print('syntax OK')"
 - Save | Termux | git add -A && git commit -m "<short message>" && git push
+- Colab setup | Colab | run once per new session
 - Get the new code | Colab | %cd /content then rm -rf ghibli-scene and git clone -q https://github.com/akosidave31/ghibli-scene
 - Still preview (about 1 min) | Colab | !STILL=6 VORK_BIN=/root/.local/bin/vork python ghibli-scene/ghibli.py
 - Show still | Colab | IPython Image on /content/still.png
