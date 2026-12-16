@@ -6,15 +6,15 @@
 Diagram (mermaid):
 ```mermaid
 flowchart LR
-  START[New session] --> SETUP[Colab setup cell (see Copy-paste prompts)]
-  SETUP --> C[Colab: clone repo]
-  C --> D[Colab: STILL=6 still render]
-  D --> E[Phone: look at screenshot]
-  E -->|good| F[Next round]
-  E -->|broken| G[Termux: git revert HEAD, push]
-  G --> A[Termux: Claude Code edits ghibli.py]
+  START["New session"] --> SETUP["Colab setup cell see Copy-paste prompts"]
+  SETUP --> C["Colab clone repo"]
+  C --> D["Colab STILL=6 still render"]
+  D --> E["Phone look at screenshot"]
+  E -->|good| F["Next round"]
+  E -->|broken| G["Termux git revert HEAD push"]
+  G --> A["Termux Claude Code edits ghibli.py"]
   F --> A
-  A --> B[Termux: syntax check, commit, push]
+  A --> B["Termux syntax check commit push"]
   B --> C
 ```
 
