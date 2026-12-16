@@ -1,4 +1,4 @@
-"""Ghibli-inspired countryside for vork: writes /content/frame/ghibli.json (8 s, 24 fps)."""
+"""Ghibli-inspired countryside for vork: writes /content/frame/ghibli.json (10 s, 24 fps per shot)."""
 import json, math, random, os
 import numpy as np
 random.seed(11)
@@ -6,7 +6,9 @@ OUT = os.path.expanduser("~/ghibli-scene/output")
 GEO = os.path.join(OUT, "geo")
 os.makedirs(GEO, exist_ok=True)
 CAM = np.array([0, 3.0, 15.0])
-FPS, DUR = 24, 9
+FPS = 24
+DUR = 10
+SHOT = os.environ.get("SHOT", "1")
 
 def C(h):  # hex colour to linear RGB
     v = [int(h[i:i+2], 16)/255 for i in (0, 2, 4)]
@@ -657,5 +659,5 @@ with wave.open(os.path.join(OUT, "sound.wav"), "wb") as f:
     f.writeframes((mix*32767).astype(np.int16).tobytes())
 
 subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", os.path.join(OUT, "ghibli_silent.mp4"), "-i", os.path.join(OUT, "sound.wav"),
-                "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", os.path.join(OUT, "ghibli_final.mp4")], check=True)
-print("DONE: /content/ghibli_final.mp4")
+                "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", os.path.join(OUT, f"ghibli_shot{SHOT}.mp4")], check=True)
+print(f"DONE: /content/ghibli_shot{SHOT}.mp4")
