@@ -456,7 +456,7 @@ if SHOT == "2":
     rect_yz("wall_cream", 0.0, 0.0, 2.5, -3.0, 2.0, (-1, 0, 0))
 
     # Window on left wall - glass pane at x=-2.01 (slightly in front of wall)
-    flat("window_glass", "fff8e8", alpha=0.3)
+    flat("window_glass", "fff8e8")
     rect_yz("window_glass", 0.7, 0.0, 1.2, -3.0, -2.01, (1, 0, 0))
 
     # Window frame (trim) around the window opening
