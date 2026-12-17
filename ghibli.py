@@ -12,7 +12,7 @@ SHOT = os.environ.get("SHOT", "1")
 
 # Indoor camera for SHOT 2
 if SHOT == "2":
-    CAM = np.array([0, 1.5, 3.5])  # Looking into the room from doorway
+    CAM = np.array([0.7, 1.2, -0.5])  # Just inside front doorway, child eye height, slightly right
 
 def C(h):  # hex colour to linear RGB
     v = [int(h[i:i+2], 16)/255 for i in (0, 2, 4)]
@@ -672,7 +672,7 @@ else:
       "energy": 4.0, "size": 1.0},
      {"name": "ambient", "type": "light", "shape": "environment", "energy": 0.3,
       "material": {"program": "flat_pure", "inputs": {"col": C("fff8e8")}}},
-     {"name": "cam", "type": "camera", "translation": [0, 1.5, 3.5], "target": [0, 0.95, -1.5],
+     {"name": "cam", "type": "camera", "translation": [0.7, 1.2, -0.5], "target": [-0.5, 0.95, -2.0],
       "material": {"program": "std/camera", "inputs": {"lens": 32}}}]
 
 json.dump({"version": 2, "programs": programs, "materials": materials, "buffers": buffers,
