@@ -426,32 +426,55 @@ if SHOT == "1":
 
 # ------------------------------------------------------------------ indoor scene (SHOT 2)
 if SHOT == "2":
-    # Warm wooden floor
+    # Room dimensions: 4 wide (-2 to 2), 3 deep (0 to -3), 2.5 tall (0 to 2.5)
+    # Helper for quads in XZ plane (floor/ceiling)
+    def rect_xz(m, x0, z0, x1, z1, y, n=None):
+        poly(m, [(x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1)], n)
+    # Helper for quads in YZ plane (left/right walls)
+    def rect_yz(m, y0, z0, y1, z1, x, n=None):
+        poly(m, [(x, y0, z0), (x, y1, z0), (x, y1, z1), (x, y0, z1)], n)
+    # Helper for quads in XY plane (back/front walls)
+    def rect_xy(m, x0, y0, x1, y1, z, n=None):
+        poly(m, [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], n)
+
+    # Warm wooden floor (XZ plane at y=0)
     flat("floor", "8b5e3c")
-    rect("floor", -2.0, 0, 2.0, -3.0, -0.01, (0, 1, 0))
+    rect_xz("floor", -2.0, 0.0, 2.0, -3.0, 0.0, (0, 1, 0))
 
-    # Cream back and side walls
+    # Ceiling (XZ plane at y=2.5)
     flat("wall_cream", "f5f0e1")
-    # Back wall (z = -3)
-    rect("wall_cream", -2.0, 0, 2.0, 2.5, -3.0, (0, 0, 1))
-    # Left wall (x = -2) - with window
-    rect("wall_cream", -2.0, 1.2, -2.0, 2.5, -3.0, (1, 0, 0))  # above window
-    rect("wall_cream", -2.0, 0, -2.0, 0.7, -3.0, (1, 0, 0))    # below window
-    # Right wall (x = 2)
-    rect("wall_cream", 2.0, 0, 2.0, 2.5, -3.0, (-1, 0, 0))
-    # Ceiling
-    rect("wall_cream", -2.0, 2.5, 2.0, 2.5, -3.0, (0, -1, 0))
+    rect_xz("wall_cream", -2.0, 0.0, 2.0, -3.0, 2.5, (0, -1, 0))
 
-    # Window on left wall - soft warm light coming in
-    flat("window_glow", "ffe8a0")
-    rect("window_glow", -2.01, 0.7, -2.01, 1.2, -1.5, (1, 0, 0))
+    # Back wall (XY plane at z=-3)
+    rect_xy("wall_cream", -2.0, 0.0, 2.0, 2.5, -3.0, (0, 0, 1))
 
-    # Window frame
+    # Left wall (YZ plane at x=-2) - with window opening y=0.7 to 1.2
+    rect_yz("wall_cream", 1.2, 0.0, 2.5, -3.0, -2.0, (1, 0, 0))  # above window
+    rect_yz("wall_cream", 0.0, 0.0, 0.7, -3.0, -2.0, (1, 0, 0))  # below window
+
+    # Right wall (YZ plane at x=2)
+    rect_yz("wall_cream", 0.0, 0.0, 2.5, -3.0, 2.0, (-1, 0, 0))
+
+    # Window on left wall - glass pane at x=-2.01 (slightly in front of wall)
+    flat("window_glass", "fff8e8", alpha=0.3)
+    rect_yz("window_glass", 0.7, 0.0, 1.2, -3.0, -2.01, (1, 0, 0))
+
+    # Window frame (trim) around the window opening
     flat("trim", "5a3a33")
-    rect("trim", -2.02, 0.7, -2.02, 1.2, -2.8, (1, 0, 0))  # left frame
-    rect("trim", -2.02, 0.7, -2.02, 1.2, -0.2, (1, 0, 0))  # right frame
-    rect("trim", -2.02, 1.16, -2.02, 1.2, -2.8, (1, 0, 0)) # top frame
-    rect("trim", -2.02, 0.7, -2.02, 0.74, -2.8, (1, 0, 0)) # bottom frame
+    # Left frame (vertical at z=0)
+    rect_yz("trim", 0.7, 0.0, 1.2, -0.02, -2.02, (1, 0, 0))
+    # Right frame (vertical at z=-3)
+    rect_yz("trim", 0.7, -3.0, 1.2, -3.02, -2.02, (1, 0, 0))
+    # Top frame (horizontal at y=1.2)
+    rect_xy("trim", -2.0, 1.16, -2.0, 1.2, -3.0, (1, 0, 0))  # along back edge
+    rect_xy("trim", -2.0, 1.16, -2.0, 1.2, 0.0, (1, 0, 0))   # along front edge
+    # Bottom frame (horizontal at y=0.7)
+    rect_xy("trim", -2.0, 0.7, -2.0, 0.74, -3.0, (1, 0, 0))
+    rect_xy("trim", -2.0, 0.7, -2.0, 0.74, 0.0, (1, 0, 0))
+
+    # Window glow (emissive) behind the glass - at x=-2.03
+    flat("window_glow", "ffe8a0")
+    rect_yz("window_glow", 0.7, 0.0, 1.2, -3.0, -2.03, (1, 0, 0))
 
     # Small wooden table in middle
     toon("table_top", "8a5a3a", "4f3636", 9)
