@@ -133,6 +133,7 @@ struct Inputs { float3 col=float3(1,1,1); float3 mist=float3(1,1,1); float mist_
 Closure surface(ShadingContext ctx, Inputs inputs){
   return unlit(inputs.col, inputs.alpha);
 }
+float3 environment(EnvironmentContext ctx, Inputs inputs){ return inputs.col; }
 """
 
 programs = {k: {"source": COMMON+v} for k, v in
