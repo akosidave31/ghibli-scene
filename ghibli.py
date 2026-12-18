@@ -714,8 +714,11 @@ if SHOT == "1":
         def swing(t, k=k):
             x, z, ph, mv, tx, tz = walk(t)
             # ±18 degrees (0.314 rad), opposite to legs (k has opposite sign), slight lag (~0.15 rad)
+            # Axis is horizontal and perpendicular to walking direction (tz, 0, -tx) so arms swing
+            # forward and back instead of sideways (like wings).
             a = 0.314 * k * math.sin(ph - 0.15) * mv
-            return (0, 0, math.sin(a/2), math.cos(a/2))
+            sa = math.sin(a/2)
+            return (tz*sa, 0.0, -tx*sa, math.cos(a/2))
         track("m_g_arm"+tag, "translation", shoulder)
         track("m_g_arm"+tag, "rotation", swing)
 
