@@ -25,6 +25,7 @@ When I say "fix the system": look back over this session for errors, wrong edits
 - After an edit, confirm it is saved in the file; do not report edits that are only planned.
 - A refactor adds only the keys the prompt lists and never turns every constant into a setting; if the list looks incomplete, ask before adding more.
 - A refactor never reuses an existing PALETTE entry unless its hex value is exactly the same.
+- Shader colours are never typed in as numbers: they come from PALETTE through C() and are passed in as material inputs (struct defaults are zero).
 - If a requested change gives the same numbers as before, say so instead of reporting it as a fix.
 
 ## Camera and placement rules (learned from errors)

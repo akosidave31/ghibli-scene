@@ -92,6 +92,9 @@ toon("blade2", PALETTE["blade2_sun"], PALETTE["blade2_shade"], 2)
 toon("blade3", PALETTE["blade3_sun"], PALETTE["blade3_shade"], 2)
 toon("blade4", PALETTE["blade4_sun"], PALETTE["blade4_shade"], 2)
 toon("blade5", PALETTE["blade5_sun"], PALETTE["blade5_shade"], 2)
+# Enable field streaks on grass blades
+for n in ("blade1", "blade2", "blade3", "blade4", "blade5"):
+    materials[n]["inputs"].update(field=1.0, band_sun=C(PALETTE["ground_band_sun"]), band_shade=C(PALETTE["ground_band_shade"]))
 toon("stone", PALETTE["stone_sun"], PALETTE["stone_shade"], 8)
 toon("cloth1", PALETTE["cloth1_sun"], PALETTE["cloth1_shade"])
 toon("cloth2", PALETTE["cloth2_sun"], PALETTE["cloth2_shade"])

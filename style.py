@@ -135,7 +135,7 @@ float3 environment(EnvironmentContext ctx, Inputs inputs){
 
 TOON = """
 struct Inputs { float3 sun=float3(0.4,0.5,0.15); float3 shade=float3(0.06,0.14,0.16); float grain=5.0;
-  float hi=0.0; float sway=0.0; float top=0.0; };
+  float hi=0.0; float sway=0.0; float top=0.0; float field=0.0; float3 band_sun=float3(0,0,0); float3 band_shade=float3(0,0,0); };
 float3 displace(DisplacementContext ctx, Inputs inputs){
   float3 p=ctx.POSITION;
   float w=inputs.top>0.0 ? max(0.0,inputs.top-p.y) : max(0.0,p.y);
@@ -161,6 +161,12 @@ Closure lit(ShadingContext ctx, Inputs inputs, Lighting light){
   col*=lerp(float3(0.92,0.97,1.08),float3(1.08,1.02,0.9),dab(p*inputs.grain*0.7+5.0));
   float rim = pow(1.0 - saturate(dot(ctx.NORMAL, ctx.incoming)), 3.0);
   col += @RIM_COLOR@ * rim * @RIM_AMOUNT@ * inputs.hi;
+  // field streaks: same band as ground, tint blade colour toward band_shade/band_sun
+  if(inputs.field > 0.0){
+    float band = fbm(ctx.POSITION.xz*float2(0.08, 0.6));
+    band = smoothstep(0.45, 0.55, band);
+    col = lerp(col, lerp(inputs.band_shade, inputs.band_sun, band), inputs.field * 0.45);
+  }
   return unlit(col*(1.0+(fbm(p*inputs.grain*0.4+3.1)-0.5)*0.2));
 }
 """
@@ -176,7 +182,7 @@ Closure lit(ShadingContext ctx, Inputs inputs, Lighting light){
   float3 col=lerp(inputs.g1,inputs.g2,smoothstep(0.44,0.56,fbm(p*0.45)));
   // Add long soft streaks along x (wind direction): scale x down, y up for elongated bands
   float band = fbm(p*float2(0.08, 0.6));
-  col = lerp(col, lerp(inputs.band_shade, inputs.band_sun, smoothstep(0.45, 0.55, band)), 1.0);
+  col = lerp(col, lerp(inputs.band_shade, inputs.band_sun, smoothstep(0.45, 0.55, band)), 0.5);
   // Blend toward deep cool green as world z goes from 6 (far field) to 13 (near camera)
   float near_blend = smoothstep(6.0, 13.0, p.y);
   col = lerp(col, inputs.near, near_blend);
