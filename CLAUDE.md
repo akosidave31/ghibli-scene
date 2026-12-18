@@ -13,6 +13,9 @@
 - Shot 2: inside the cottage (work in progress).
 - A change for one shot must not change any other shot.
 
+## "fix the system"
+When I say "fix the system": look back over this session for errors, wrong edits or wasted render runs. For each new lesson, add one short rule line to the right section of CLAUDE.md (or WORKFLOW.md for process steps, ART.md for style). Do not repeat rules already there, do not edit ghibli.py, and show me the lines you added.
+
 ## vork rules (learned from errors)
 - Every animation track must name a node that exists (m_<material> or the m_g_* girl parts), or vork fails with "unknown node".
 - flat() takes no alpha argument.
@@ -20,3 +23,12 @@
 - A program used as an environment light needs float3 environment(EnvironmentContext ctx, Inputs inputs).
 - A program's Inputs struct must declare every input its materials pass.
 - After an edit, confirm it is saved in the file; do not report edits that are only planned.
+- A refactor adds only the keys the prompt lists and never turns every constant into a setting; if the list looks incomplete, ask before adding more.
+- A refactor never reuses an existing PALETTE entry unless its hex value is exactly the same.
+- If a requested change gives the same numbers as before, say so instead of reporting it as a fix.
+
+## Camera and placement rules (learned from errors)
+- Before changing a camera or placing objects near it, check the girl's position from walk() for t from 0 to 9: she must stay in frame and at least 2 units in front of the camera.
+- Objects must stay at least 0.5 units from the girl's walk path and the stone path.
+- Check framing with the lens field of view (35mm: about 54 degrees across, 32 degrees up and down) at the object's distance from the camera.
+- Foreground framing plants cover at most about 20% of the frame width per side, with tops in the bottom third.
