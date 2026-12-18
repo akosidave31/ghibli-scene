@@ -47,6 +47,7 @@ PALETTE = {
     # Ground shader
     "ground_g1":      "9cc454", "ground_g2":       "83b04a",
     "ground_path":    "dcc08a", "ground_shade":    "4a7a54",
+    "ground_near":    "3d6b3f",  # deep cool green for near-camera ground
     # Doorway / cottage accents
     "doorway":        "ffcc70",
     # Wooden door (new)
@@ -165,11 +166,15 @@ Closure lit(ShadingContext ctx, Inputs inputs, Lighting light){
 
 GROUND = """
 struct Inputs { float3 g1=float3(0.35,0.5,0.12); float3 g2=float3(0.25,0.4,0.09);
-  float3 path=float3(0.7,0.5,0.25); float3 shade=float3(0.08,0.18,0.2); };
+  float3 path=float3(0.7,0.5,0.25); float3 shade=float3(0.08,0.18,0.2);
+  float3 near=float3(0.24,0.42,0.25); };  // ~3d6b3f deep green for near-camera ground
 Closure surface(ShadingContext ctx, Inputs inputs){ Closure c={}; c.specular_weight=0.0; return c; }
 Closure lit(ShadingContext ctx, Inputs inputs, Lighting light){
   float2 p=ctx.POSITION.xz;
   float3 col=lerp(inputs.g1,inputs.g2,smoothstep(0.44,0.56,fbm(p*0.45)));
+  // Blend toward deep cool green as world z goes from 6 (far field) to 13 (near camera)
+  float near_blend = smoothstep(6.0, 13.0, p.y);
+  col = lerp(col, inputs.near, near_blend);
   float s=saturate((p.y-1.2)/9.0);
   float cx=2.2-2.6*s+0.9*sin(s*4.7), w=0.28+0.5*s;
   float d=abs(p.x-cx)+(fbm(p*3.0)-0.5)*0.3;

@@ -108,7 +108,7 @@ flat("yellow", PALETTE["yellow"])
 flat("far", PALETTE["far_sun"], PALETTE["far_mist"], 6)
 flat("mid", PALETTE["mid_sun"], PALETTE["mid_mist"], 4)
 materials["ground"] = {"program": "ground", "inputs": {"g1": C(PALETTE["ground_g1"]), "g2": C(PALETTE["ground_g2"]),
-                       "path": C(PALETTE["ground_path"]), "shade": C(PALETTE["ground_shade"])}}
+                       "path": C(PALETTE["ground_path"]), "shade": C(PALETTE["ground_shade"]), "near": C(PALETTE["ground_near"])}}
 for n in ("leaf", "bush", "grassA", "stone"): materials[n]["inputs"]["hi"] = 1.0
 for n, a in [("leaf", 0.012), ("leafHi", 0.012), ("bush", 0.01), ("fg", 0.015), ("grassA", 0.12), ("grassB", 0.12),
              ("blade1", 0.12), ("blade2", 0.12), ("blade3", 0.12), ("blade4", 0.12), ("blade5", 0.12)]:
@@ -270,14 +270,18 @@ if SHOT == "1":
         mat_idx = max(0, min(4, mat_idx))
         blade_mat = blade_mats[mat_idx]
         # Foreground denser: double blades for z > 8, taller (up to ~0.45)
+        # Foreground blades (z > 8) use blade2 and blade3 (not blade1) to sit close to new ground colour
         if z > 8:
             n_blades = random.randint(12, 18)  # ~2x density
             h = random.uniform(0.08, 0.45) if random.random() < 0.4 else random.uniform(0.15, 0.35)
+            blade_mat = random.choice(["blade2", "blade3"])
         else:
             n_blades = random.randint(6, 9)
             h = random.uniform(0.04, 0.30) if random.random() < 0.4 else random.uniform(0.08, 0.22)
         for _ in range(n_blades):
-            bx, bz = x+random.uniform(-0.12, 0.12), z+random.uniform(-0.07, 0.07)
+            # Spread foreground clumps: 2-3x radius for soft carpet (not tufts)
+            spread = random.uniform(2.0, 3.0) if z > 8 else 1.0
+            bx, bz = x+random.uniform(-0.12*spread, 0.12*spread), z+random.uniform(-0.07*spread, 0.07*spread)
             # Slight lean in wind direction (positive x)
             lean = h * random.uniform(0.15, 0.45)
             # Half as wide: 0.011 instead of 0.022
