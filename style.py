@@ -45,9 +45,10 @@ PALETTE = {
     "far_sun":        "8fb8c8", "far_mist":        "d3eaee",
     "mid_sun":        "6ea27f", "mid_mist":        "bcdccd",
     # Ground shader
-    "ground_g1":      "9cc454", "ground_g2":       "83b04a",
-    "ground_path":    "dcc08a", "ground_shade":    "4a7a54",
-    "ground_near":    "3d6b3f",  # deep cool green for near-camera ground
+    "ground_g1":        "9cc454", "ground_g2":         "83b04a",
+    "ground_path":      "dcc08a", "ground_shade":      "4a7a54",
+    "ground_near":      "3d6b3f",  # deep cool green for near-camera ground
+    "ground_band_sun":  "a9c45a", "ground_band_shade": "4f7f45",  # warm/cool streaks along wind
     # Doorway / cottage accents
     "doorway":        "ffcc70",
     # Wooden door (new)
@@ -167,11 +168,15 @@ Closure lit(ShadingContext ctx, Inputs inputs, Lighting light){
 GROUND = """
 struct Inputs { float3 g1=float3(0.35,0.5,0.12); float3 g2=float3(0.25,0.4,0.09);
   float3 path=float3(0.7,0.5,0.25); float3 shade=float3(0.08,0.18,0.2);
-  float3 near=float3(0.24,0.42,0.25); };  // ~3d6b3f deep green for near-camera ground
+  float3 near=float3(0.24,0.42,0.25); float3 band_sun=float3(0.66,0.77,0.35);
+  float3 band_shade=float3(0.31,0.5,0.27); };  // warm/cool streaks along wind (x axis)
 Closure surface(ShadingContext ctx, Inputs inputs){ Closure c={}; c.specular_weight=0.0; return c; }
 Closure lit(ShadingContext ctx, Inputs inputs, Lighting light){
   float2 p=ctx.POSITION.xz;
   float3 col=lerp(inputs.g1,inputs.g2,smoothstep(0.44,0.56,fbm(p*0.45)));
+  // Add long soft streaks along x (wind direction): scale x down, y up for elongated bands
+  float band = fbm(p*float2(0.08, 0.6));
+  col = lerp(col, lerp(inputs.band_shade, inputs.band_sun, smoothstep(0.4, 0.6, band)), 0.4);
   // Blend toward deep cool green as world z goes from 6 (far field) to 13 (near camera)
   float near_blend = smoothstep(6.0, 13.0, p.y);
   col = lerp(col, inputs.near, near_blend);

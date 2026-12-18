@@ -108,7 +108,8 @@ flat("yellow", PALETTE["yellow"])
 flat("far", PALETTE["far_sun"], PALETTE["far_mist"], 6)
 flat("mid", PALETTE["mid_sun"], PALETTE["mid_mist"], 4)
 materials["ground"] = {"program": "ground", "inputs": {"g1": C(PALETTE["ground_g1"]), "g2": C(PALETTE["ground_g2"]),
-                       "path": C(PALETTE["ground_path"]), "shade": C(PALETTE["ground_shade"]), "near": C(PALETTE["ground_near"])}}
+                       "path": C(PALETTE["ground_path"]), "shade": C(PALETTE["ground_shade"]), "near": C(PALETTE["ground_near"]),
+                       "band_sun": C(PALETTE["ground_band_sun"]), "band_shade": C(PALETTE["ground_band_shade"])}}
 for n in ("leaf", "bush", "grassA", "stone"): materials[n]["inputs"]["hi"] = 1.0
 for n, a in [("leaf", 0.012), ("leafHi", 0.012), ("bush", 0.01), ("fg", 0.015), ("grassA", 0.12), ("grassB", 0.12),
              ("blade1", 0.12), ("blade2", 0.12), ("blade3", 0.12), ("blade4", 0.12), ("blade5", 0.12)]:
