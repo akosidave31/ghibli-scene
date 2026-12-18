@@ -20,6 +20,12 @@ PALETTE = {
     "bush_sun":       "86b473", "bush_shade":      "4f8274",
     "grassA_sun":     "a6cc58", "grassA_shade":    "4f7f52",
     "grassB_sun":     "86b348", "grassB_shade":    "46754f",
+    # Grass blade colour ramp (5 materials, deep cool → warm sunlit)
+    "blade1_sun":     "2f5d4a", "blade1_shade":    "1a3a30",
+    "blade2_sun":     "3e7a42", "blade2_shade":    "25552e",
+    "blade3_sun":     "4f8a3c", "blade3_shade":    "33602c",
+    "blade4_sun":     "7db84a", "blade4_shade":    "5a8c35",
+    "blade5_sun":     "a8c95a", "blade5_shade":    "7fa845",
     "stone_sun":      "cfc6b2", "stone_shade":     "85808e",
     # Cloth
     "cloth1_sun":     "fbf6ea", "cloth1_shade":    "b9c3d8",

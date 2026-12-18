@@ -86,6 +86,12 @@ toon("fg", PALETTE["fg_sun"], PALETTE["fg_shade"], 4)
 toon("bush", PALETTE["bush_sun"], PALETTE["bush_shade"], 2)
 toon("grassA", PALETTE["grassA_sun"], PALETTE["grassA_shade"], 2)
 toon("grassB", PALETTE["grassB_sun"], PALETTE["grassB_shade"], 2)
+# Grass blade colour ramp (5 materials, deep cool → warm sunlit)
+toon("blade1", PALETTE["blade1_sun"], PALETTE["blade1_shade"], 2)
+toon("blade2", PALETTE["blade2_sun"], PALETTE["blade2_shade"], 2)
+toon("blade3", PALETTE["blade3_sun"], PALETTE["blade3_shade"], 2)
+toon("blade4", PALETTE["blade4_sun"], PALETTE["blade4_shade"], 2)
+toon("blade5", PALETTE["blade5_sun"], PALETTE["blade5_shade"], 2)
 toon("stone", PALETTE["stone_sun"], PALETTE["stone_shade"], 8)
 toon("cloth1", PALETTE["cloth1_sun"], PALETTE["cloth1_shade"])
 toon("cloth2", PALETTE["cloth2_sun"], PALETTE["cloth2_shade"])
@@ -104,7 +110,8 @@ flat("mid", PALETTE["mid_sun"], PALETTE["mid_mist"], 4)
 materials["ground"] = {"program": "ground", "inputs": {"g1": C(PALETTE["ground_g1"]), "g2": C(PALETTE["ground_g2"]),
                        "path": C(PALETTE["ground_path"]), "shade": C(PALETTE["ground_shade"])}}
 for n in ("leaf", "bush", "grassA", "stone"): materials[n]["inputs"]["hi"] = 1.0
-for n, a in [("leaf", 0.012), ("leafHi", 0.012), ("bush", 0.01), ("fg", 0.015), ("grassA", 0.12), ("grassB", 0.12)]:
+for n, a in [("leaf", 0.012), ("leafHi", 0.012), ("bush", 0.01), ("fg", 0.015), ("grassA", 0.12), ("grassB", 0.12),
+             ("blade1", 0.12), ("blade2", 0.12), ("blade3", 0.12), ("blade4", 0.12), ("blade5", 0.12)]:
     materials[n]["inputs"]["sway"] = a
 for n in ("cloth1", "cloth2", "cloth3"):
     materials[n]["inputs"].update(sway=0.1, top=1.7)
@@ -249,19 +256,27 @@ if SHOT == "1":
         s = min(1, max(0, (z-1.2)/9))
         return z > 1.2 and abs(x-(2.2-2.6*s+0.9*math.sin(s*4.7))) < 0.4+0.5*s
     made = 0
+    # 5 blade materials: blade1 (deep cool blue-green) through blade5 (warm sunlit yellow-green)
+    # Use darker colours more toward bottom/front (lower z), lighter ones higher up/back (higher z)
+    blade_mats = ["blade1", "blade2", "blade3", "blade4", "blade5"]
     while made < 1100:
         x, z = random.uniform(-10, 10), random.uniform(-6, 10)
         if blocked(x, z): continue
-        base_mat = random.choice(["grassA", "grassB"])
-        base_sun = materials[base_mat]["inputs"]["sun"]
-        base_shade = materials[base_mat]["inputs"]["shade"]
-        tip = [min(1.0, c*1.4) for c in base_sun]  # lighter tip
-        clone("gblade"+str(made), base_mat, sun=tip)
+        # Pick blade material based on z position: darker (blade1, blade2) at front/lower z, lighter (blade4, blade5) at back/higher z
+        # z ranges roughly -6 to 10, map to 0-4 index
+        z_norm = (z + 6) / 16  # 0 at z=-6, 1 at z=10
+        mat_idx = int(z_norm * 4.5)  # 0-4
+        mat_idx = max(0, min(4, mat_idx))
+        blade_mat = blade_mats[mat_idx]
         n_blades = random.randint(6, 9)
         for _ in range(n_blades):
-            bx, bz = x+random.uniform(-0.14, 0.14), z+random.uniform(-0.08, 0.08)
-            h = random.uniform(0.06, 0.27)
-            tri("gblade"+str(made), (bx-0.022, 0, bz), (bx+0.022, 0, bz), (bx+h*random.uniform(0.1, 0.55), h, bz), (-0.3, 0.8, 0.5))
+            bx, bz = x+random.uniform(-0.12, 0.12), z+random.uniform(-0.07, 0.07)
+            # More varied height: some short (0.04-0.12), some tall (0.15-0.30)
+            h = random.uniform(0.04, 0.30) if random.random() < 0.4 else random.uniform(0.08, 0.22)
+            # Slight lean in wind direction (positive x)
+            lean = h * random.uniform(0.15, 0.45)
+            # Half as wide: 0.011 instead of 0.022
+            tri(blade_mat, (bx-0.011, 0, bz), (bx+0.011, 0, bz), (bx+lean, h, bz), (-0.3, 0.8, 0.5))
         made += 1
     made = 0
     while made < 70:
@@ -296,13 +311,16 @@ if SHOT == "1":
             height = random.uniform(0.28, 0.75)
             size = random.uniform(0.055, 0.105)
 
-            stem_mat = random.choice(["grassA", "grassB"])
+            z_norm = (z + 6) / 16
+            mat_idx = int(z_norm * 4.5)
+            mat_idx = max(0, min(4, mat_idx))
+            stem_mat = blade_mats[mat_idx]
             lean = random.uniform(-0.12, 0.12)
 
             tri(
                 stem_mat,
-                (x-0.012, 0, z),
-                (x+0.012, 0, z),
+                (x-0.011, 0, z),
+                (x+0.011, 0, z),
                 (x+lean, height, z),
                 (-0.3, 0.8, 0.5)
             )
@@ -366,9 +384,14 @@ if SHOT == "1":
     for _ in range(260):   # tall grass in front
         x, z = random.uniform(-8, 8), random.uniform(4, 7.5)
         if blocked(x, z): continue
+        z_norm = (z + 6) / 16
+        mat_idx = int(z_norm * 4.5)
+        mat_idx = max(0, min(4, mat_idx))
+        blade_mat = blade_mats[mat_idx]
         for k in range(7):
-            bx, h = x+random.uniform(-0.15, 0.15), random.uniform(0.12, 0.3)
-            tri(random.choice(["grassA", "grassB"]), (bx-0.03, 0, z), (bx+0.03, 0, z), (bx+h*random.uniform(0.1, 0.5), h, z), (-0.3, 0.8, 0.5))
+            bx, h = x+random.uniform(-0.12, 0.12), random.uniform(0.12, 0.35)
+            lean = h * random.uniform(0.15, 0.45)
+            tri(blade_mat, (bx-0.011, 0, z), (bx+0.011, 0, z), (bx+lean, h, z), (-0.3, 0.8, 0.5))
     for cx, cy, cz, r in [(-4.8, 5.1, 0.7, 0.7), (-3.7, 4.8, 0.8, 0.55), (-5.4, 3.9, 0.9, 0.5),
                           (7.2, 2.9, -3.2, 0.45), (-9, 1.6, -12, 0.9)]:
         clump(cx, cy, cz, r, int(330*r), 0.09, "leafHi")
@@ -378,8 +401,12 @@ if SHOT == "1":
     for x0, x1 in [(-5.4, -3.0), (3.4, 5.4)]:   # corner plants
         for _ in range(130):
             x, z = random.uniform(x0, x1), random.uniform(5.8, 7.0)
+            z_norm = (z + 6) / 16
+            mat_idx = int(z_norm * 4.5)
+            mat_idx = max(0, min(4, mat_idx))
+            blade_mat = blade_mats[mat_idx]
             h, lean = random.uniform(0.35, 1.0), random.uniform(-0.3, 0.45)
-            tri(random.choice(["fg", "grassB", "grassA"]), (x-0.05, 0, z), (x+0.05, 0, z), (x+lean*h, h, z), (-0.3, 0.8, 0.5))
+            tri(blade_mat, (x-0.025, 0, z), (x+0.025, 0, z), (x+lean*h, h, z), (-0.3, 0.8, 0.5))
         for _ in range(16):
             x, z, h = random.uniform(x0, x1), random.uniform(6.0, 7.0), random.uniform(0.55, 1.0)
             rect("fg", x-0.008, 0, x+0.008, h, z)
