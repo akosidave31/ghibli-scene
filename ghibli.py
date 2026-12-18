@@ -281,6 +281,14 @@ if SHOT == "1":
             r = random.uniform(0.4, 1.5)
             clump(gx+random.uniform(-2, 2), r*random.uniform(0.6, 1.3), gz+random.uniform(-1, 1), r, int(300*r), 0.15, "bush")
 
+    # ------------------------------------------------------------------ FOREGROUND BUSH CLUMPS (frame bottom corners)
+    # 35mm FOV: at f=0.4 (z≈8.9, ~4.6m ahead of cam start), frame half-width ≈ 2.38.
+    # Left frame edge x≈-2.36, right edge x≈2.42. Stone path at z=8.9 is [-1.55, 0.11].
+    # Place bushes at frame edges, low (y≈0.1-0.15), radius 0.25-0.45 for ≤20% frame coverage.
+    clump(-2.6, 0.15, 8.9, 0.45, 1, 0.25, "bush")   # left edge, main
+    clump(-2.9, 0.10, 8.9, 0.25, 1, 0.20, "bush")   # left, further out, mostly cut off
+    clump(2.7, 0.15, 8.9, 0.45, 1, 0.25, "bush")    # right edge, main
+
     # ------------------------------------------------------------------ grass and flowers
     def blocked(x, z):
         if 1.0 < x < 4.6 and -1.4 < z < 1.5: return True
@@ -679,7 +687,8 @@ if SHOT == "1":
 
     def push(t):
         u = t/DUR; u = u*u*(3-2*u)
-        return (0, 3.0-0.2*u, 15-1.8*u)
+        # Camera back so girl starts ~3 units ahead: start z=13.5, end z=12.3
+        return (-0.3 + 0.1*u, 1.15 - 0.05*u, 13.5 - 1.2*u)
     track("cam", "translation", push)
 
 # ------------------------------------------------------------------ write scene
@@ -700,8 +709,8 @@ if SHOT == "1":
      {"name": "sky", "type": "light", "shape": "environment", "energy": 1,
       "material": {"program": "sky", "inputs": {"top": C("1f64b4"), "low": C("d6eee4"),
                    "white": C("fffaf0"), "shade": C("bccde6")}}},
-     {"name": "cam", "type": "camera", "translation": [0, 3.0, 15], "target": [0, 3.2, 0],
-      "material": {"program": "std/camera", "inputs": {"lens": 32}}}]
+     {"name": "cam", "type": "camera", "translation": [-0.3, 1.15, 13.5], "target": [0.5, 1.0, 2.0],
+      "material": {"program": "std/camera", "inputs": {"lens": 35}}}]
 else:
     # Indoor lighting and camera
     flat("window_light", "ffe8a0")
