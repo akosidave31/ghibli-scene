@@ -188,19 +188,20 @@ if SHOT == "1":
         pts.extend([(x1, 0, 1.235), (x0, 0, 1.235)])
         poly("door_gap", pts)
     # Frame around doorway (at local coordinates, will be translated by animation)
+    # Make frame about twice as wide (0.08 instead of 0.04) for readability against cream wall
     # Left vertical frame
-    rect("door_frame", -0.04, 0, 0, 1.52, 1.235)
+    rect("door_frame", -0.08, 0, 0, 1.52, 1.235)
     # Right vertical frame
-    rect("door_frame", 0.8, 0, 0.84, 1.52, 1.235)
-    # Top horizontal frame - follows the arch
+    rect("door_frame", 0.8, 0, 0.88, 1.52, 1.235)
+    # Top horizontal frame - follows the arch, 0.08 tall
     for s in range(20):
         x0 = s/20*0.8
         x1 = (s+1)/20*0.8
         y0 = door_outline_y(x0)
         y1 = door_outline_y(x1)
-        rect("door_frame", x0, y0, x1, y0+0.04, 1.235)
-    # Bottom frame
-    rect("door_frame", -0.04, 0, 0.84, 0.04, 1.235)
+        rect("door_frame", x0, y0, x1, y0+0.08, 1.235)
+    # Bottom frame, 0.08 tall
+    rect("door_frame", -0.08, 0, 0.88, 0.08, 1.235)
 
     disc("knob", 0.67, 0.72, 1.245, 0.045, 0.045)
     for wx in (3.0, 3.75):
