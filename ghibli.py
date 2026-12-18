@@ -70,8 +70,11 @@ float3 displace(DisplacementContext ctx, Inputs inputs){
   float3 p=ctx.POSITION;
   float w=inputs.top>0.0 ? max(0.0,inputs.top-p.y) : max(0.0,p.y);
   float a=sin(ctx.time*1.8+p.x*1.1+p.z*0.7)+0.35*sin(ctx.time*4.3+p.x*3.7+p.y*2.9);
-  // gust wave traveling left-to-right across meadow
-  a += 0.25*sin(p.x*0.35 - ctx.time*1.4);
+  // slow travelling gust band: rolls left-to-right every ~4s, soft band shape
+  float gust = pow(0.5+0.5*sin(p.x*0.25 - ctx.time*1.6), 4.0);
+  a += 0.25*sin(p.x*0.35 - ctx.time*1.4) * (1.0 + 2.5*gust);
+  // one-way push: grass leans in wind direction when gust passes
+  a += 0.9*gust;
   return float3(inputs.sway*w*a,0.0,0.0);
 }
 Closure surface(ShadingContext ctx, Inputs inputs){ Closure c={}; c.specular_weight=0.0; return c; }
