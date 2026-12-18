@@ -71,6 +71,15 @@ toon("roofA", PALETTE["roofA_sun"], PALETTE["roofA_shade"], 7)
 toon("roofB", PALETTE["roofB_sun"], PALETTE["roofB_shade"], 7)
 toon("roofD", PALETTE["roofD_sun"], PALETTE["roofD_shade"], 7)
 toon("wood", PALETTE["wood_sun"], PALETTE["wood_shade"], 9)
+# Wooden door planks
+toon("door_plank1", PALETTE["door_plank1_sun"], PALETTE["door_plank1_shade"], 9)
+toon("door_plank2", PALETTE["door_plank2_sun"], PALETTE["door_plank2_shade"], 9)
+toon("door_plank3", PALETTE["door_plank3_sun"], PALETTE["door_plank3_shade"], 9)
+toon("door_plank4", PALETTE["door_plank4_sun"], PALETTE["door_plank4_shade"], 9)
+toon("door_plank5", PALETTE["door_plank5_sun"], PALETTE["door_plank5_shade"], 9)
+# Door gaps and frame
+toon("door_gap", PALETTE["door_gap_sun"], PALETTE["door_gap_shade"], 9)
+toon("door_frame", PALETTE["door_frame_sun"], PALETTE["door_frame_shade"], 9)
 toon("leaf", PALETTE["leaf_sun"], PALETTE["leaf_shade"], 3)
 toon("leafHi", PALETTE["leafHi_sun"], PALETTE["leafHi_shade"], 4)
 toon("fg", PALETTE["fg_sun"], PALETTE["fg_shade"], 4)
@@ -130,9 +139,69 @@ if SHOT == "1":
                   R(u0*0.2+u1*0.8, t0-0.018+j, L), R(u1, t0+0.025, L), R(u1, t1, L), R(u0, t1, L)])
     tri("wall", (1.2, 2.2, 1.2), (1.2, 2.2, -1.2), (1.2, 3.55, 0))
     DOOR = [(0, 0), (0.8, 0), (0.8, 1.2), (0.67, 1.42), (0.4, 1.52), (0.13, 1.42), (0, 1.2)]
-    flat("doorway", PALETTE["doorway"]); flat("knob", PALETTE["yellow"]); clone("door", "trim")
+    flat("doorway", PALETTE["doorway"]); flat("knob", PALETTE["yellow"])
     poly("doorway", [(1.75+x, y, 1.22) for x, y in DOOR])     # warm light behind the door
-    poly("door", [(x, y, 1.235) for x, y in DOOR])            # hinge at x=0, so it can swing
+
+    # ---- wooden door: 5 vertical planks + 4 gaps + frame ----
+    # Door width 0.8, height ~1.52 (arched top). Planks at local x in [0, 0.8]
+    PLANK_W = 0.152  # (0.8 - 4*0.01) / 5
+    GAP_W = 0.01
+    # Build planks as vertical strips following the door outline
+    def door_outline_y(x):
+        """Return max y at given x for the door shape."""
+        if x <= 0.13:
+            return 1.2 + (1.52-1.2)*(1 - x/0.13)  # left arch
+        elif x <= 0.4:
+            return 1.52 - (1.52-1.42)*(x-0.13)/(0.4-0.13)  # arch peak down
+        elif x <= 0.67:
+            return 1.42 - (1.42-1.2)*(x-0.4)/(0.67-0.4)  # right arch down
+        elif x <= 0.8:
+            return 1.2  # straight top
+        return 0
+    # 5 planks with 4 gaps
+    for i in range(5):
+        x0 = i * (PLANK_W + GAP_W)
+        x1 = x0 + PLANK_W
+        # Clip to door outline
+        y_top = min(door_outline_y(x0), door_outline_y(x1))
+        # Build plank as a polygon following the door curve
+        steps = 6
+        pts = []
+        for s in range(steps+1):
+            x = x0 + (x1-x0)*s/steps
+            y = door_outline_y(x)
+            pts.append((x, y, 1.235))
+        # bottom edge
+        pts.extend([(x1, 0, 1.235), (x0, 0, 1.235)])
+        poly(f"door_plank{i+1}", pts)
+    # 4 gaps between planks
+    for i in range(4):
+        x0 = (i+1)*PLANK_W + i*GAP_W
+        x1 = x0 + GAP_W
+        y_top = min(door_outline_y(x0), door_outline_y(x1))
+        steps = 6
+        pts = []
+        for s in range(steps+1):
+            x = x0 + (x1-x0)*s/steps
+            y = door_outline_y(x)
+            pts.append((x, y, 1.235))
+        pts.extend([(x1, 0, 1.235), (x0, 0, 1.235)])
+        poly("door_gap", pts)
+    # Frame around doorway (at local coordinates, will be translated by animation)
+    # Left vertical frame
+    rect("door_frame", -0.04, 0, 0, 1.52, 1.235)
+    # Right vertical frame
+    rect("door_frame", 0.8, 0, 0.84, 1.52, 1.235)
+    # Top horizontal frame - follows the arch
+    for s in range(20):
+        x0 = s/20*0.8
+        x1 = (s+1)/20*0.8
+        y0 = door_outline_y(x0)
+        y1 = door_outline_y(x1)
+        rect("door_frame", x0, y0, x1, y0+0.04, 1.235)
+    # Bottom frame
+    rect("door_frame", -0.04, 0, 0.84, 0.04, 1.235)
+
     disc("knob", 0.67, 0.72, 1.245, 0.045, 0.045)
     for wx in (3.0, 3.75):
         rect("trim", wx-0.04, 0.79, wx+0.56, 1.54, 1.22); rect("glow", wx+0.03, 0.86, wx+0.49, 1.47, 1.23)
@@ -507,9 +576,14 @@ if SHOT == "1":
 
 
     # the door swings open and the cat tilts its head to watch; door closes behind her by 9.2s
-    for part in ("m_door", "m_knob"):
+    door_scale = lambda t: (1-0.78*ease(t, 5.7, 6.6) + 0.78*ease(t, 8.4, 9.2), 1, 1)
+    # Door planks, gaps, and knob animate; door frame was built at hinge-relative local coords
+    # so it needs fixed translation but NO scale (stays in doorway, never squashes)
+    for part in ("m_door_plank1", "m_door_plank2", "m_door_plank3", "m_door_plank4", "m_door_plank5",
+                 "m_door_gap", "m_knob"):
         track(part, "translation", lambda t: (1.75, 0, 0))
-        track(part, "scale", lambda t: (1-0.78*ease(t, 5.7, 6.6) + 0.78*ease(t, 8.4, 9.2), 1, 1))
+        track(part, "scale", door_scale)
+    track("m_door_frame", "translation", lambda t: (1.75, 0, 0))
     def tilt(t):
         a = 0.35*ease(t, 5.9, 6.5)
         return (0, 0, math.sin(a/2), math.cos(a/2))

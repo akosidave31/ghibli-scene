@@ -43,6 +43,14 @@ PALETTE = {
     "ground_path":    "dcc08a", "ground_shade":    "4a7a54",
     # Doorway / cottage accents
     "doorway":        "ffcc70",
+    # Wooden door (new)
+    "door_plank1_sun": "a06840", "door_plank1_shade": "5d3d2a",
+    "door_plank2_sun": "965f38", "door_plank2_shade": "573827",
+    "door_plank3_sun": "8d5630", "door_plank3_shade": "523324",
+    "door_plank4_sun": "9c663e", "door_plank4_shade": "5a3b28",
+    "door_plank5_sun": "a56d44", "door_plank5_shade": "60402c",
+    "door_gap_sun":    "3d2518", "door_gap_shade":    "251810",
+    "door_frame_sun":  "6b3f25", "door_frame_shade":  "3d2418",
     # Butterflies
     "butterfly_wing": "ff7a1a", "butterfly_edge":  "cc5500", "butterfly_dot":   "7a3010",
     # Smoke puffs
