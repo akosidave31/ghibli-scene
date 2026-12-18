@@ -75,7 +75,7 @@ STYLE = {
     "gust_speed":          "1.6",
     "gust_push":           "0.9",
     "gust_boost":          "2.5",
-    "rim_color":           "float3(1.0,0.85,0.5)",
+    "rim_color":           "float3(1.0, 0.85, 0.5)",
     "rim_amount":          "0.18",
     "dab_amount":          "0.22",
     # Sun node (Python values used directly)
