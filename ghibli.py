@@ -3,6 +3,12 @@ import json, math, random, os
 import numpy as np
 from style import C, PALETTE, STYLE, PROGRAMS
 
+from kit import (
+    toon, flat, clone,
+    tri, poly, disc, rect, box, limb, clump,
+    materials, buffers, geometry, nodes, M,
+)
+
 random.seed(11)
 # Per-section random generators: each section draws from its own seeded
 # generator so adding or removing content in one section never reshuffles
@@ -19,64 +25,21 @@ rng_overgrowth = random.Random(204)
 OUT = os.path.expanduser("~/ghibli-scene/output")
 GEO = os.path.join(OUT, "geo")
 os.makedirs(GEO, exist_ok=True)
-CAM = np.array([0, 3.0, 15.0])
 FPS = 24
 DUR = 10
 SHOT = os.environ.get("SHOT", "1")
 
 # Indoor camera for SHOT 2
+CAM = np.array([0, 3.0, 15.0])
 if SHOT == "2":
     CAM = np.array([0.7, 1.2, -0.5])  # Just inside front doorway, child eye height, slightly right
 
 # Build programs from PROGRAMS (a copy, so a scene can override entries without changing style.py)
 programs = dict(PROGRAMS)
-materials, buffers, geometry, nodes, M = {}, {}, {}, [], {}
 
-# ------------------------------------------------------------------ helpers
-def toon(n, sun, shade, grain=5.0):
-    materials[n] = {"program": "toon", "inputs": {"sun": C(sun), "shade": C(shade), "grain": grain}}
-def flat(n, col, mist="ffffff", h=0.0):
-    materials[n] = {"program": "flat", "inputs": {"col": C(col), "mist": C(mist), "mist_h": h}}
-def clone(n, src, **extra):
-    materials[n] = {"program": materials[src]["program"], "inputs": dict(materials[src]["inputs"], **extra)}
-
-def tri(m, a, b, c, n=None):
-    a, b, c = np.array(a, float), np.array(b, float), np.array(c, float)
-    f = np.cross(b-a, c-a)
-    if np.dot(f, CAM-a) < 0: b, c, f = c, b, -f
-    n = f/(np.linalg.norm(f)+1e-12) if n is None else np.array(n, float)
-    P, N = M.setdefault(m, ([], []))
-    P.extend([a, b, c]); N.extend([n, n, n])
-
-def poly(m, pts, n=None):
-    for i in range(1, len(pts)-1): tri(m, pts[0], pts[i], pts[i+1], n)
-
-def disc(m, x, y, z, rx, ry, k=14):
-    poly(m, [(x+rx*math.cos(t*math.tau/k), y+ry*math.sin(t*math.tau/k), z) for t in range(k)])
-
-def rect(m, x0, y0, x1, y1, z, n=None):
-    poly(m, [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], n)
-
-def box(name, mat, size, pos, tilt=0.0):
-    geometry[name] = {"std": "box", "size": size}
-    nodes.append({"name": name, "type": "mesh", "geometry": name, "materials": [mat],
-                  "translation": pos, "rotation": [0, 0, math.sin(tilt/2), math.cos(tilt/2)]})
-
-def limb(pts, z, mat="wood"):
-    for (x0, y0, w0), (x1, y1, w1) in zip(pts, pts[1:]):
-        poly(mat, [(x0-w0, y0, z), (x0+w0, y0, z), (x1+w1, y1, z), (x1-w1, y1, z)])
-
-def clump(cx, cy, cz, r, n, size, mat="leaf", rng=None):
-    rng = rng or random
-    done = 0
-    while done < n:
-        d = np.array([rng.gauss(0, 1) for _ in range(3)]); d /= np.linalg.norm(d)
-        if d[2] < -0.25: continue
-        p = np.array([cx, cy, cz])+d*r*rng.uniform(0.82, 1.1)
-        a = rng.uniform(0, math.tau); s = size*rng.uniform(0.7, 1.3)
-        u = np.array([math.cos(a), math.sin(a), 0])*s; v = np.array([-math.sin(a), math.cos(a), 0])*s*0.55
-        poly(mat, [p-u, p-u*0.4-v*1.2, p+u*0.5-v, p+u, p+u*0.5+v, p-u*0.4+v*1.2], d)
-        done += 1
+# Update kit's CAM for front-face culling (kit uses its own CAM reference)
+import kit
+kit.CAM = CAM
 
 # ------------------------------------------------------------------ materials
 toon("wall", PALETTE["wall_sun"], PALETTE["wall_shade"], 3)
