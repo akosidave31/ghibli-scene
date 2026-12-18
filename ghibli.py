@@ -4,6 +4,17 @@ import numpy as np
 from style import C, PALETTE, STYLE, PROGRAMS
 
 random.seed(11)
+# Per-section random generators: each section draws from its own seeded
+# generator so adding or removing content in one section never reshuffles
+# the random numbers consumed by any later section.
+rng_hills = random.Random(200)
+rng_cottage = random.Random(201)
+rng_door = random.Random(202)
+rng_trees = random.Random(101)   # tree canopy clumps are fixed-position (no random calls yet); reserved
+rng_bushes = random.Random(102)
+rng_grass = random.Random(103)
+rng_flowers = random.Random(104)
+rng_details = random.Random(203)
 OUT = os.path.expanduser("~/ghibli-scene/output")
 GEO = os.path.join(OUT, "geo")
 os.makedirs(GEO, exist_ok=True)
@@ -54,13 +65,14 @@ def limb(pts, z, mat="wood"):
     for (x0, y0, w0), (x1, y1, w1) in zip(pts, pts[1:]):
         poly(mat, [(x0-w0, y0, z), (x0+w0, y0, z), (x1+w1, y1, z), (x1-w1, y1, z)])
 
-def clump(cx, cy, cz, r, n, size, mat="leaf"):
+def clump(cx, cy, cz, r, n, size, mat="leaf", rng=None):
+    rng = rng or random
     done = 0
     while done < n:
-        d = np.array([random.gauss(0, 1) for _ in range(3)]); d /= np.linalg.norm(d)
+        d = np.array([rng.gauss(0, 1) for _ in range(3)]); d /= np.linalg.norm(d)
         if d[2] < -0.25: continue
-        p = np.array([cx, cy, cz])+d*r*random.uniform(0.82, 1.1)
-        a = random.uniform(0, math.tau); s = size*random.uniform(0.7, 1.3)
+        p = np.array([cx, cy, cz])+d*r*rng.uniform(0.82, 1.1)
+        a = rng.uniform(0, math.tau); s = size*rng.uniform(0.7, 1.3)
         u = np.array([math.cos(a), math.sin(a), 0])*s; v = np.array([-math.sin(a), math.cos(a), 0])*s*0.55
         poly(mat, [p-u, p-u*0.4-v*1.2, p+u*0.5-v, p+u, p+u*0.5+v, p-u*0.4+v*1.2], d)
         done += 1
@@ -128,7 +140,7 @@ nodes.append({"name": "ground", "type": "mesh", "geometry": "ground", "materials
 if SHOT == "1":
     # ------------------------------------------------------------------ far hills
     for mat, z, base, amp, ph in [("far", -45, 5.2, 2.0, 1.0), ("mid", -24, 2.4, 1.2, 3.4)]:
-        top = lambda x: base+amp*math.sin(x*0.13+ph)+0.35*amp*math.sin(x*0.41+ph*2)+random.uniform(-0.08, 0.08)
+        top = lambda x: base+amp*math.sin(x*0.13+ph)+0.35*amp*math.sin(x*0.41+ph*2)+rng_hills.uniform(-0.08, 0.08)
         xs = np.arange(-50, 50.1, 0.8); ys = [top(x) for x in xs]
         for i in range(len(xs)-1):
             poly(mat, [(xs[i], -1, z), (xs[i+1], -1, z), (xs[i+1], ys[i+1], z), (xs[i], ys[i], z)], (0, 0, 1))
@@ -145,9 +157,9 @@ if SHOT == "1":
         for i in range(n+1):
             u0, u1 = max(0, (i-off)/n), min(1, (i+1-off)/n)
             if u1 <= u0: continue
-            j = random.uniform(-0.014, 0.014)
+            j = rng_cottage.uniform(-0.014, 0.014)
             t0, t1, L = r/7, min(1.02, (r+1.3)/7), 0.012*r
-            poly(random.choice(["roofA", "roofA", "roofB", "roofD"]),
+            poly(rng_cottage.choice(["roofA", "roofA", "roofB", "roofD"]),
                  [R(u0, t0+0.025, L), R(u0*0.8+u1*0.2, t0-0.018+j, L), R((u0+u1)/2, t0-0.036+j, L),
                   R(u0*0.2+u1*0.8, t0-0.018+j, L), R(u1, t0+0.025, L), R(u1, t1, L), R(u0, t1, L)])
     tri("wall", (1.2, 2.2, 1.2), (1.2, 2.2, -1.2), (1.2, 3.55, 0))
@@ -222,7 +234,7 @@ if SHOT == "1":
         rect("trim", wx+0.24, 0.86, wx+0.28, 1.47, 1.24); rect("trim", wx+0.03, 1.15, wx+0.49, 1.19, 1.24)
         rect("wood", wx-0.1, 0.62, wx+0.62, 0.8, 1.3)
         for i in range(14):
-            disc(random.choice(["cloth3", "leaf", "yellow"]), wx-0.06+i*0.052, 0.83+random.uniform(-0.02, 0.05), 1.32, 0.05, 0.05, 7)
+            disc(rng_door.choice(["cloth3", "leaf", "yellow"]), wx-0.06+i*0.052, 0.83+rng_door.uniform(-0.02, 0.05), 1.32, 0.05, 0.05, 7)
 
     # laundry line
     for px in (4.75, 6.95):
@@ -256,20 +268,20 @@ if SHOT == "1":
     # Positions: x (left to right), y (height), z (depth), scale
     for c in [(-4.2, 3.9, 0, 1.2), (-5.3, 3.25, 0.2, 0.9), (-3.1, 3.3, 0.3, 0.85), (-4.8, 4.8, -0.2, 0.85),
               (-3.4, 4.55, -0.1, 0.8), (-4.0, 3.0, 0.5, 0.75)]:
-        clump(*c, n=int(1200*c[3]**2), size=0.11)
+        clump(*c, n=int(1200*c[3]**2), size=0.11, rng=rng_trees)
     # Inner canopy clumps (leafDeep material) - slightly smaller, set further inside for depth
     # Deep cool green (2e5141 sun / 1c3530 shade) so inside reads dark
     # Camera at z=13.5: positive z = toward camera. Inner must be BEHIND (lower z) outer to be covered.
     for c in [(-4.1, 3.7, -0.15, 1.0), (-5.0, 3.1, 0.05, 0.75), (-3.3, 3.1, 0.15, 0.7), (-4.5, 4.5, -0.4, 0.7),
               (-3.5, 4.3, -0.2, 0.65), (-3.9, 2.9, 0.3, 0.6)]:
-        clump(*c, n=int(1200*c[3]**2), size=0.09, mat="leafDeep")
+        clump(*c, n=int(1200*c[3]**2), size=0.09, mat="leafDeep", rng=rng_trees)
     limb([(7.6, 0, 0.2), (7.55, 2.0, 0.09)], -4)
     for c in [(7.6, 2.5, -4, 0.9), (6.9, 2.0, -3.9, 0.65), (8.3, 2.1, -3.9, 0.7)]:
-        clump(*c, n=int(700*c[3]**2), size=0.12)
+        clump(*c, n=int(700*c[3]**2), size=0.12, rng=rng_trees)
     for gx, gz in [(-13, -13), (-8, -16), (-1.5, -18), (2, -11), (10, -14), (15, -10)]:
-        for _ in range(random.randint(3, 6)):
-            r = random.uniform(0.4, 1.5)
-            clump(gx+random.uniform(-2, 2), r*random.uniform(0.6, 1.3), gz+random.uniform(-1, 1), r, int(300*r), 0.15, "bush")
+        for _ in range(rng_bushes.randint(3, 6)):
+            r = rng_bushes.uniform(0.4, 1.5)
+            clump(gx+rng_bushes.uniform(-2, 2), r*rng_bushes.uniform(0.6, 1.3), gz+rng_bushes.uniform(-1, 1), r, int(300*r), 0.15, "bush", rng=rng_bushes)
 
     # ------------------------------------------------------------------ FOREGROUND BUSH CLUMPS (frame bottom corners)
     # 35mm FOV: at f=0.4 (z≈8.9, ~4.6m ahead of cam start), frame half-width ≈ 2.38.
@@ -288,7 +300,7 @@ if SHOT == "1":
     # middle field (lower z ~-6 to 4) = lighter (blade4, blade5)
     blade_mats = ["blade1", "blade2", "blade3", "blade4", "blade5"]
     while made < 1100:
-        x, z = random.uniform(-10, 10), random.uniform(-6, 10)
+        x, z = rng_grass.uniform(-10, 10), rng_grass.uniform(-6, 10)
         if blocked(x, z): continue
         # Pick blade material based on z position: REVERSED - dark at high z (near camera), light at low z (far)
         # z ranges roughly -6 to 10, map to 0-4 index where 0=dark (blade1), 4=light (blade5)
@@ -299,33 +311,33 @@ if SHOT == "1":
         # Foreground denser: double blades for z > 8, taller (up to ~0.45)
         # Foreground blades (z > 8) use blade2 and blade3 (not blade1) to sit close to new ground colour
         if z > 8:
-            n_blades = random.randint(12, 18)  # ~2x density
-            h = random.uniform(0.08, 0.45) if random.random() < 0.4 else random.uniform(0.15, 0.35)
-            blade_mat = random.choice(["blade2", "blade3"])
+            n_blades = rng_grass.randint(12, 18)  # ~2x density
+            h = rng_grass.uniform(0.08, 0.45) if rng_grass.random() < 0.4 else rng_grass.uniform(0.15, 0.35)
+            blade_mat = rng_grass.choice(["blade2", "blade3"])
         else:
-            n_blades = random.randint(6, 9)
-            h = random.uniform(0.04, 0.30) if random.random() < 0.4 else random.uniform(0.08, 0.22)
+            n_blades = rng_grass.randint(6, 9)
+            h = rng_grass.uniform(0.04, 0.30) if rng_grass.random() < 0.4 else rng_grass.uniform(0.08, 0.22)
         for _ in range(n_blades):
             # Spread foreground clumps: 2-3x radius for soft carpet (not tufts)
-            spread = random.uniform(2.0, 3.0) if z > 8 else 1.0
-            bx, bz = x+random.uniform(-0.12*spread, 0.12*spread), z+random.uniform(-0.07*spread, 0.07*spread)
+            spread = rng_grass.uniform(2.0, 3.0) if z > 8 else 1.0
+            bx, bz = x+rng_grass.uniform(-0.12*spread, 0.12*spread), z+rng_grass.uniform(-0.07*spread, 0.07*spread)
             # Slight lean in wind direction (positive x)
-            lean = h * random.uniform(0.15, 0.45)
+            lean = h * rng_grass.uniform(0.15, 0.45)
             # Half as wide: 0.011 instead of 0.022
             tri(blade_mat, (bx-0.011, 0, bz), (bx+0.011, 0, bz), (bx+lean, h, bz), (-0.3, 0.8, 0.5))
         made += 1
     made = 0
     while made < 35:  # half as many (70 -> 35)
-        x, z = random.uniform(-8, 8), random.uniform(0, 8.5)
+        x, z = rng_flowers.uniform(-8, 8), rng_flowers.uniform(0, 8.5)
         if blocked(x, z): continue
-        mat = random.choice(["white", "white", "yellow", "cloth3"])
+        mat = rng_flowers.choice(["white", "white", "yellow", "cloth3"])
         for _ in range(7):
-            disc(mat, x+random.uniform(-0.3, 0.3), random.uniform(0.14, 0.27), z+random.uniform(-0.15, 0.15), 0.0245, 0.021, 6)  # ~0.7x size
+            disc(mat, x+rng_flowers.uniform(-0.3, 0.3), rng_flowers.uniform(0.14, 0.27), z+rng_flowers.uniform(-0.15, 0.15), 0.0245, 0.021, 6)  # ~0.7x size
         made += 1
 
 
     # ------------------------------------------------------------------ FOREGROUND FLOWER CLUSTERS (toned down: half count, 0.7x size)
-    random.seed(73)
+    # Use rng_flowers (seed 104) - no need for separate seed call
 
     # Dense flower patches in the near foreground
     flower_patches = [
@@ -338,21 +350,21 @@ if SHOT == "1":
 
     for cx, cz, radius, count in flower_patches:
         for _ in range(count):
-            x = cx + random.uniform(-radius, radius)
-            z = cz + random.uniform(-0.65, 0.65)
+            x = cx + rng_flowers.uniform(-radius, radius)
+            z = cz + rng_flowers.uniform(-0.65, 0.65)
 
             if blocked(x, z):
                 continue
 
-            height = random.uniform(0.28, 0.75)
-            size = random.uniform(0.055, 0.105) * 0.7  # 0.7x size
+            height = rng_flowers.uniform(0.28, 0.75)
+            size = rng_flowers.uniform(0.055, 0.105) * 0.7  # 0.7x size
 
             # REVERSED: high z (near cam) = dark, low z (far) = light
             z_norm = (10 - z) / 16
             mat_idx = max(0, min(4, int(z_norm * 4.5)))
             mat_idx = max(0, min(4, mat_idx))
             stem_mat = blade_mats[mat_idx]
-            lean = random.uniform(-0.12, 0.12)
+            lean = rng_flowers.uniform(-0.12, 0.12)
 
             tri(
                 stem_mat,
@@ -362,11 +374,11 @@ if SHOT == "1":
                 (-0.3, 0.8, 0.5)
             )
 
-            flower_mat = random.choice([
+            flower_mat = rng_flowers.choice([
                 "white", "white", "yellow", "cloth3"
             ])
 
-            petals = random.randint(6, 8)
+            petals = rng_flowers.randint(6, 8)
 
             for k in range(petals):
                 a = k * math.tau / petals
@@ -392,21 +404,21 @@ if SHOT == "1":
 
     # ------------------------------------------------------------------ details
     for _ in range(38):   # leaf sprigs around the big tree
-        a = random.uniform(0, math.tau)
-        clump(-4.2+1.85*math.cos(a)*random.uniform(0.85, 1.1), 3.9+1.45*math.sin(a)*random.uniform(0.85, 1.1),
-              0.1, random.uniform(0.16, 0.32), 45, 0.09)
+        a = rng_details.uniform(0, math.tau)
+        clump(-4.2+1.85*math.cos(a)*rng_details.uniform(0.85, 1.1), 3.9+1.45*math.sin(a)*rng_details.uniform(0.85, 1.1),
+              0.1, rng_details.uniform(0.16, 0.32), 45, 0.09)
     x = 1.2   # stone footing
     while x < 4.4:
-        w = random.uniform(0.09, 0.17)
+        w = rng_details.uniform(0.09, 0.17)
         if not 1.7 < x+w < 2.65:
-            disc("stone", x+w, random.uniform(0.08, 0.13), 1.27, w, random.uniform(0.09, 0.13), 9)
+            disc("stone", x+w, rng_details.uniform(0.08, 0.13), 1.27, w, rng_details.uniform(0.09, 0.13), 9)
         x += w*1.8
     for bx in (1.2, 4.3):
         rect("wood", bx, 0.1, bx+0.1, 2.15, 1.25)
     rect("wood", 1.2, 1.68, 4.4, 1.76, 1.25)
     for _ in range(260):   # ivy
-        t = random.random()**1.4
-        disc("leaf", 1.22+random.uniform(-0.1, 0.42)*(1-t*0.6), t*1.9, 1.29+random.random()*0.04, 0.06, 0.045, 6)
+        t = rng_details.random()**1.4
+        disc("leaf", 1.22+rng_details.uniform(-0.1, 0.42)*(1-t*0.6), t*1.9, 1.29+rng_details.random()*0.04, 0.06, 0.045, 6)
     # cat, right of the door; its head is separate so it can tilt
     CATX = 2.92
     disc("cat", CATX, 0.25, 1.75, 0.19, 0.25)
@@ -419,7 +431,7 @@ if SHOT == "1":
     for dx in (-0.05, 0.05):
         disc("cateyes", dx, 0.12, 1.8, 0.015, 0.022, 8)
     for _ in range(260):   # tall grass in front
-        x, z = random.uniform(-8, 8), random.uniform(4, 7.5)
+        x, z = rng_grass.uniform(-8, 8), rng_grass.uniform(4, 7.5)
         if blocked(x, z): continue
         # REVERSED: high z (near cam) = dark, low z (far) = light
         z_norm = (10 - z) / 16
@@ -427,34 +439,34 @@ if SHOT == "1":
         mat_idx = max(0, min(4, mat_idx))
         blade_mat = blade_mats[mat_idx]
         for k in range(7):
-            bx, h = x+random.uniform(-0.12, 0.12), random.uniform(0.12, 0.35)
-            lean = h * random.uniform(0.15, 0.45)
+            bx, h = x+rng_grass.uniform(-0.12, 0.12), rng_grass.uniform(0.12, 0.35)
+            lean = h * rng_grass.uniform(0.15, 0.45)
             tri(blade_mat, (bx-0.011, 0, z), (bx+0.011, 0, z), (bx+lean, h, z), (-0.3, 0.8, 0.5))
     for cx, cy, cz, r in [(-4.8, 5.1, 0.7, 0.7), (-3.7, 4.8, 0.8, 0.55), (-5.4, 3.9, 0.9, 0.5),
                           (7.2, 2.9, -3.2, 0.45), (-9, 1.6, -12, 0.9)]:
-        clump(cx, cy, cz, r, int(330*r), 0.09, "leafHi")
+        clump(cx, cy, cz, r, int(330*r), 0.09, "leafHi", rng=rng_trees)
     limb([(-8.6, 7.6, 0.14), (-7.2, 6.9, 0.08), (-6.2, 6.8, 0.02)], 1.0)   # overhanging branch
     for c in [(-7.8, 7.4, 1.1, 0.85), (-6.8, 7.55, 1.1, 0.6), (-7.6, 6.5, 1.2, 0.5), (-5.9, 7.0, 1.1, 0.38)]:
-        clump(*c, n=int(520*c[3]), size=0.15, mat="fg")
+        clump(*c, n=int(520*c[3]), size=0.15, mat="fg", rng=rng_trees)
     for x0, x1 in [(-5.4, -3.0), (3.4, 5.4)]:   # corner plants
         for _ in range(130):
-            x, z = random.uniform(x0, x1), random.uniform(5.8, 7.0)
+            x, z = rng_grass.uniform(x0, x1), rng_grass.uniform(5.8, 7.0)
             # REVERSED: high z (near cam) = dark, low z (far) = light
             z_norm = (10 - z) / 16
             mat_idx = max(0, min(4, int(z_norm * 4.5)))
             mat_idx = max(0, min(4, mat_idx))
             blade_mat = blade_mats[mat_idx]
-            h, lean = random.uniform(0.35, 1.0), random.uniform(-0.3, 0.45)
+            h, lean = rng_grass.uniform(0.35, 1.0), rng_grass.uniform(-0.3, 0.45)
             tri(blade_mat, (x-0.025, 0, z), (x+0.025, 0, z), (x+lean*h, h, z), (-0.3, 0.8, 0.5))
         for _ in range(16):
-            x, z, h = random.uniform(x0, x1), random.uniform(6.0, 7.0), random.uniform(0.55, 1.0)
+            x, z, h = rng_details.uniform(x0, x1), rng_details.uniform(6.0, 7.0), rng_details.uniform(0.55, 1.0)
             rect("fg", x-0.008, 0, x+0.008, h, z)
-            col = random.choice(["white", "yellow", "cloth3"])
+            col = rng_details.choice(["white", "yellow", "cloth3"])
             for k in range(6):
                 disc(col, x+0.055*math.cos(k), h+0.04*math.sin(k), z+0.01, 0.042, 0.03, 8)
             disc("yellow", x, h, z+0.02, 0.025, 0.02, 8)
     for i in range(10):   # fence
-        x, h, lean = -2.7+i*0.4, random.uniform(0.55, 0.72), random.uniform(-0.04, 0.04)
+        x, h, lean = -2.7+i*0.4, rng_details.uniform(0.55, 0.72), rng_details.uniform(-0.04, 0.04)
         poly("wood", [(x-0.045, 0, -1.5), (x+0.045, 0, -1.5), (x+0.045+lean, h, -1.5),
                       (x+lean, h+0.07, -1.5), (x-0.045+lean, h, -1.5)])
     for y in (0.25, 0.48):
