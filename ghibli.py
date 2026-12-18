@@ -67,6 +67,30 @@ PALETTE = {
     "room_table_leg_sun": "6b4426", "room_table_leg_shade": "3d2a1f",
 }
 
+# ------------------------------------------------------------------ STYLE (shader constants and sun params)
+STYLE = {
+    # Shader constants (strings for placeholder replacement)
+    "shadow_tint":         "float3(0.25,0.44,0.47)",
+    "shadow_tint_amount":  "0.35",
+    "gust_speed":          "1.6",
+    "gust_push":           "0.9",
+    "gust_boost":          "2.5",
+    "rim_color":           "float3(1.0,0.85,0.5)",
+    "rim_amount":          "0.18",
+    "dab_amount":          "0.22",
+    # Sun node (Python values used directly)
+    "sun_translation":     [-12, 5, 8],
+    "sun_energy":          5.0,
+}
+
+# Placeholders in shader source
+TOON = TOON.replace("@SHADOW_TINT@", STYLE["shadow_tint"]).replace("@SHADOW_TINT_AMOUNT@", STYLE["shadow_tint_amount"])
+TOON = TOON.replace("@GUST_SPEED@", STYLE["gust_speed"]).replace("@GUST_PUSH@", STYLE["gust_push"]).replace("@GUST_BOOST@", STYLE["gust_boost"])
+TOON = TOON.replace("@RIM_COLOR@", STYLE["rim_color"]).replace("@RIM_AMOUNT@", STYLE["rim_amount"])
+TOON = TOON.replace("@DAB_AMOUNT@", STYLE["dab_amount"])
+
+GROUND = GROUND.replace("@SHADOW_TINT@", STYLE["shadow_tint"]).replace("@SHADOW_TINT_AMOUNT@", STYLE["shadow_tint_amount"])
+
 # ------------------------------------------------------------------ shaders
 COMMON = """import vork;
 float hash21(int2 p){ uint h=uint(p.x)*374761393u+uint(p.y)*668265263u;
@@ -120,10 +144,10 @@ float3 displace(DisplacementContext ctx, Inputs inputs){
   float w=inputs.top>0.0 ? max(0.0,inputs.top-p.y) : max(0.0,p.y);
   float a=sin(ctx.time*1.8+p.x*1.1+p.z*0.7)+0.35*sin(ctx.time*4.3+p.x*3.7+p.y*2.9);
   // slow travelling gust band: rolls left-to-right every ~4s, soft band shape
-  float gust = pow(0.5+0.5*sin(p.x*0.25 - ctx.time*1.6), 4.0);
-  a += 0.25*sin(p.x*0.35 - ctx.time*1.4) * (1.0 + 2.5*gust);
+  float gust = pow(0.5+0.5*sin(p.x*0.25 - ctx.time*@GUST_SPEED@), 4.0);
+  a += 0.25*sin(p.x*0.35 - ctx.time*1.4) * (1.0 + @GUST_BOOST@*gust);
   // one-way push: grass leans in wind direction when gust passes
-  a += 0.9*gust;
+  a += @GUST_PUSH@*gust;
   return float3(inputs.sway*w*a,0.0,0.0);
 }
 Closure surface(ShadingContext ctx, Inputs inputs){ Closure c={}; c.specular_weight=0.0; return c; }
@@ -133,13 +157,13 @@ Closure lit(ShadingContext ctx, Inputs inputs, Lighting light){
   float a=smoothstep(0.12,0.3,lum+(fbm(p*inputs.grain)-0.5)*0.22);
   float3 col=lerp(inputs.shade,inputs.sun,a);
   float shadow = 1.0 - a;
-  col = lerp(col, float3(0.25,0.44,0.47), shadow * 0.35);
+  col = lerp(col, @SHADOW_TINT@, shadow * @SHADOW_TINT_AMOUNT@);
   float hi=smoothstep(0.5,0.7,lum+(fbm(p*inputs.grain*1.8+9.0)-0.5)*0.5);
   col=lerp(col,col*float3(1.4,1.3,0.85),hi*inputs.hi);
-  col*=1.0+(dab(p*inputs.grain*2.0)-0.5)*0.22;
+  col*=1.0+(dab(p*inputs.grain*2.0)-0.5)*@DAB_AMOUNT@;
   col*=lerp(float3(0.92,0.97,1.08),float3(1.08,1.02,0.9),dab(p*inputs.grain*0.7+5.0));
   float rim = pow(1.0 - saturate(dot(ctx.NORMAL, ctx.incoming)), 3.0);
-  col += float3(1.0, 0.85, 0.5) * rim * 0.18 * inputs.hi;
+  col += @RIM_COLOR@ * rim * @RIM_AMOUNT@ * inputs.hi;
   return unlit(col*(1.0+(fbm(p*inputs.grain*0.4+3.1)-0.5)*0.2));
 }
 """
@@ -160,7 +184,7 @@ Closure lit(ShadingContext ctx, Inputs inputs, Lighting light){
   float a=min(smoothstep(0.1,0.35,lum),smoothstep(0.85,1.0,t));
   float3 base = lerp(lerp(col,inputs.shade,0.65),col,a);
   float shadow = 1.0 - a;
-  base = lerp(base, float3(0.25,0.44,0.47), shadow * 0.35);
+  base = lerp(base, @SHADOW_TINT@, shadow * @SHADOW_TINT_AMOUNT@);
   col = base;
   col*=1.0+(fbm(p*float2(0.45,3.2))-0.5)*0.42;
   col*=1.0+(dab(p*float2(3.0,6.0))-0.5)*0.3;
@@ -765,8 +789,8 @@ for mat, (P, N) in M.items():
 
 if SHOT == "1":
     nodes += [
-     {"name": "sun", "type": "light", "shape": "sun", "translation": [-12, 5, 8], "target": [0, 0, 0],
-      "energy": 5.0, "angle": 0.01},
+     {"name": "sun", "type": "light", "shape": "sun", "translation": STYLE["sun_translation"], "target": [0, 0, 0],
+      "energy": STYLE["sun_energy"], "angle": 0.01},
      {"name": "sky", "type": "light", "shape": "environment", "energy": 1,
       "material": {"program": "sky", "inputs": {"top": C(PALETTE["sky_top"]), "low": C(PALETTE["sky_low"]),
                    "white": C(PALETTE["sky_white"]), "shade": C(PALETTE["sky_shade"])}}},
