@@ -18,6 +18,43 @@ def C(h):  # hex colour to linear RGB
     v = [int(h[i:i+2], 16)/255 for i in (0, 2, 4)]
     return [round(x/12.92 if x <= 0.04045 else ((x+0.055)/1.055)**2.4, 5) for x in v]
 
+# ------------------------------------------------------------------ PALETTE (all material colours as named hex)
+PALETTE = {
+    # Cottage
+    "wall_sun":       "f4e3b8", "wall_shade":      "b9a58c",
+    "roofA_sun":      "d9643f", "roofA_shade":     "8e3f45",
+    "roofB_sun":      "c4503a", "roofB_shade":     "7c3542",
+    "roofD_sun":      "e58450", "roofD_shade":     "96485a",
+    # Wood / vegetation
+    "wood_sun":       "8a5a3a", "wood_shade":      "4f3636",
+    "leaf_sun":       "93bd48", "leaf_shade":      "356248",
+    "leafHi_sun":     "c6dc5e", "leafHi_shade":    "74a04a",
+    "fg_sun":         "5c9446", "fg_shade":        "2b5442",
+    "bush_sun":       "86b473", "bush_shade":      "4f8274",
+    "grassA_sun":     "a6cc58", "grassA_shade":    "4f7f52",
+    "grassB_sun":     "86b348", "grassB_shade":    "46754f",
+    "stone_sun":      "cfc6b2", "stone_shade":     "85808e",
+    # Cloth
+    "cloth1_sun":     "fbf6ea", "cloth1_shade":    "b9c3d8",
+    "cloth2_sun":     "7fb2d6", "cloth2_shade":    "4f6f9c",
+    "cloth3_sun":     "eda0a0", "cloth3_shade":    "a4667a",
+    # Characters
+    "cat_sun":        "eba04c", "cat_shade":       "a4604a",
+    "dress_sun":      "de5a4e", "dress_shade":     "8e3c52",
+    "skin_sun":       "f4cba2", "skin_shade":      "b97f6e",
+    "hair_sun":       "6a4232", "hair_shade":      "3f2a33",
+    "hat_sun":        "f0d584", "hat_shade":       "ab8a5c",
+    # Flat emissive / UI
+    "glow":           "ffd878", "trim":            "5a3a33",
+    "white":          "fff8e8", "yellow":          "ffd23f",
+    # Far / mid hills (flat with mist)
+    "far_sun":        "8fb8c8", "far_mist":        "d3eaee",
+    "mid_sun":        "6ea27f", "mid_mist":        "bcdccd",
+    # Ground shader
+    "ground_g1":      "9cc454", "ground_g2":       "83b04a",
+    "ground_path":    "dcc08a", "ground_shade":    "4a7a54",
+}
+
 # ------------------------------------------------------------------ shaders
 COMMON = """import vork;
 float hash21(int2 p){ uint h=uint(p.x)*374761393u+uint(p.y)*668265263u;
@@ -194,20 +231,34 @@ def clump(cx, cy, cz, r, n, size, mat="leaf"):
         done += 1
 
 # ------------------------------------------------------------------ materials
-toon("wall", "f4e3b8", "b9a58c", 3); toon("roofA", "d9643f", "8e3f45", 7)
-toon("roofB", "c4503a", "7c3542", 7); toon("roofD", "e58450", "96485a", 7)
-toon("wood", "8a5a3a", "4f3636", 9); toon("leaf", "93bd48", "356248", 3)
-toon("leafHi", "c6dc5e", "74a04a", 4); toon("fg", "5c9446", "2b5442", 4)
-toon("bush", "86b473", "4f8274", 2); toon("grassA", "a6cc58", "4f7f52", 2)
-toon("grassB", "86b348", "46754f", 2); toon("stone", "cfc6b2", "85808e", 8)
-toon("cloth1", "fbf6ea", "b9c3d8"); toon("cloth2", "7fb2d6", "4f6f9c"); toon("cloth3", "eda0a0", "a4667a")
-toon("cat", "eba04c", "a4604a", 9); toon("dress", "de5a4e", "8e3c52", 8)
-toon("skin", "f4cba2", "b97f6e", 8); toon("hair", "6a4232", "3f2a33", 9)
-toon("hat", "f0d584", "ab8a5c", 12)
-flat("glow", "ffd878"); flat("trim", "5a3a33"); flat("white", "fff8e8"); flat("yellow", "ffd23f")
-flat("far", "8fb8c8", "d3eaee", 6); flat("mid", "6ea27f", "bcdccd", 4)
-materials["ground"] = {"program": "ground", "inputs": {"g1": C("9cc454"), "g2": C("83b04a"),
-                       "path": C("dcc08a"), "shade": C("4a7a54")}}
+toon("wall", PALETTE["wall_sun"], PALETTE["wall_shade"], 3)
+toon("roofA", PALETTE["roofA_sun"], PALETTE["roofA_shade"], 7)
+toon("roofB", PALETTE["roofB_sun"], PALETTE["roofB_shade"], 7)
+toon("roofD", PALETTE["roofD_sun"], PALETTE["roofD_shade"], 7)
+toon("wood", PALETTE["wood_sun"], PALETTE["wood_shade"], 9)
+toon("leaf", PALETTE["leaf_sun"], PALETTE["leaf_shade"], 3)
+toon("leafHi", PALETTE["leafHi_sun"], PALETTE["leafHi_shade"], 4)
+toon("fg", PALETTE["fg_sun"], PALETTE["fg_shade"], 4)
+toon("bush", PALETTE["bush_sun"], PALETTE["bush_shade"], 2)
+toon("grassA", PALETTE["grassA_sun"], PALETTE["grassA_shade"], 2)
+toon("grassB", PALETTE["grassB_sun"], PALETTE["grassB_shade"], 2)
+toon("stone", PALETTE["stone_sun"], PALETTE["stone_shade"], 8)
+toon("cloth1", PALETTE["cloth1_sun"], PALETTE["cloth1_shade"])
+toon("cloth2", PALETTE["cloth2_sun"], PALETTE["cloth2_shade"])
+toon("cloth3", PALETTE["cloth3_sun"], PALETTE["cloth3_shade"])
+toon("cat", PALETTE["cat_sun"], PALETTE["cat_shade"], 9)
+toon("dress", PALETTE["dress_sun"], PALETTE["dress_shade"], 8)
+toon("skin", PALETTE["skin_sun"], PALETTE["skin_shade"], 8)
+toon("hair", PALETTE["hair_sun"], PALETTE["hair_shade"], 9)
+toon("hat", PALETTE["hat_sun"], PALETTE["hat_shade"], 12)
+flat("glow", PALETTE["glow"])
+flat("trim", PALETTE["trim"])
+flat("white", PALETTE["white"])
+flat("yellow", PALETTE["yellow"])
+flat("far", PALETTE["far_sun"], PALETTE["far_mist"], 6)
+flat("mid", PALETTE["mid_sun"], PALETTE["mid_mist"], 4)
+materials["ground"] = {"program": "ground", "inputs": {"g1": C(PALETTE["ground_g1"]), "g2": C(PALETTE["ground_g2"]),
+                       "path": C(PALETTE["ground_path"]), "shade": C(PALETTE["ground_shade"])}}
 for n in ("leaf", "bush", "grassA", "stone"): materials[n]["inputs"]["hi"] = 1.0
 for n, a in [("leaf", 0.012), ("leafHi", 0.012), ("bush", 0.01), ("fg", 0.015), ("grassA", 0.12), ("grassB", 0.12)]:
     materials[n]["inputs"]["sway"] = a
