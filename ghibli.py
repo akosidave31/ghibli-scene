@@ -285,9 +285,7 @@ if SHOT == "1":
     # 35mm FOV: at f=0.4 (z≈8.9, ~4.6m ahead of cam start), frame half-width ≈ 2.38.
     # Left frame edge x≈-2.36, right edge x≈2.42. Stone path at z=8.9 is [-1.55, 0.11].
     # Place bushes at frame edges, low (y≈0.1-0.15), radius 0.25-0.45 for ≤20% frame coverage.
-    clump(-2.6, 0.15, 8.9, 0.45, 1, 0.25, "bush")   # left edge, main
-    clump(-2.9, 0.10, 8.9, 0.25, 1, 0.20, "bush")   # left, further out, mostly cut off
-    clump(2.7, 0.15, 8.9, 0.45, 1, 0.25, "bush")    # right edge, main
+    # REMOVED: three foreground bush clumps at z=8.9 per request
 
     # ------------------------------------------------------------------ grass and flowers
     def blocked(x, z):
@@ -556,10 +554,10 @@ if SHOT == "1":
     def walk(t):
         e, s = ease(t, 0.5, 7.0), ease(t, 7.0, 9.0)   # to the door, then into the doorway (inside by 9s)
         mv = max(min(1, 9*v*(1-v)) for v in (min(1, max(0, (t-0.5)/6.5)), min(1, max(0, (t-7.0)/2.0))))
-        # follow stone path: x = -0.4 + 2.6*e + 0.9*sin(4.7*(1-e)), z = 10.2 - 9*e
-        # at e=0: x≈-1.3, z=10.2 (far end); at e=1: x=2.2, z=1.2 (door)
-        x = -0.4 + 2.6*e + 0.9*math.sin(4.7*(1-e))
+        # follow stone path centre line exactly: cx = 2.2 - 2.6*s + 0.9*sin(s*4.7) where s = clamp((z-1.2)/9, 0, 1)
         z = 10.2 - 9.0*e - 0.27*s
+        sp = max(0.0, min(1.0, (z - 1.2) / 9.0))
+        x = 2.2 - 2.6*sp + 0.9*math.sin(sp * 4.7)
         ph = (3.04*e + 0.27*s)/0.23*math.pi
         return (x, z, ph, mv)
     def cottage_entry(t):
@@ -680,10 +678,10 @@ if SHOT == "1":
         for part in ("m_bb%d" % k, "m_bw%dL" % k, "m_bw%dR" % k, "m_bwe%dL" % k, "m_bwe%dR" % k):
             track(part, "translation", fly)
         for tag in ("L", "R"):
-            track("m_bw%d%s" % (k, tag), "scale", lambda t, k=k: (0.4+1.6*abs(math.cos(10*t+k)), 2.0, 2.0))
-            track("m_bwe%d%s" % (k, tag), "scale", lambda t, k=k: (0.4+1.6*abs(math.cos(10*t+k)), 2.0, 2.0))
+            track("m_bw%d%s" % (k, tag), "scale", lambda t, k=k: (0.24+0.96*abs(math.cos(10*t+k)), 1.2, 1.2))
+            track("m_bwe%d%s" % (k, tag), "scale", lambda t, k=k: (0.24+0.96*abs(math.cos(10*t+k)), 1.2, 1.2))
             track("m_bwdot%d%s" % (k, tag), "translation", fly)
-            track("m_bwdot%d%s" % (k, tag), "scale", lambda t: (2.0, 2.0, 2.0))
+            track("m_bwdot%d%s" % (k, tag), "scale", lambda t: (1.2, 1.2, 1.2))
 
     def push(t):
         u = t/DUR; u = u*u*(3-2*u)
