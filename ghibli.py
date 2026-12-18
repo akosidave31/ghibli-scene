@@ -574,6 +574,37 @@ if SHOT == "1":
         track("m_g_arm"+tag, "translation", shoulder)
         track("m_g_arm"+tag, "rotation", swing)
 
+    # --- secondary motion: hair, ribbon, dress ---
+    # hair (m_g_hair) and hat ribbon (m_g_ribbon): soft sway lagging behind walk + slow wind sway
+    # dress (m_g_dress): small side-to-side swing in time with steps
+    # all rotations pivot around top of each part (origin at top); small angles (few degrees)
+    def hair_sway(t):
+        x, z, ph, mv = walk(t)
+        # walk sway lags slightly (phase offset ~0.15 rad), scaled by mv; wind sway continues when stopped
+        walk_sway = 0.035 * math.sin(ph - 0.15) * mv      # ~2 deg, lags walk
+        wind_sway = 0.025 * math.sin(t * 0.7 + 1.3)        # ~1.4 deg, slow wind
+        a = walk_sway + wind_sway
+        return (0, 0, math.sin(a/2), math.cos(a/2))
+    track("m_g_hair", "rotation", hair_sway)
+    track("m_g_lock", "rotation", hair_sway)  # lock follows hair
+
+    def ribbon_sway(t):
+        x, z, ph, mv = walk(t)
+        # ribbon has more sway, lags more, plus wind
+        walk_sway = 0.05 * math.sin(ph - 0.25) * mv       # ~2.9 deg, lags more
+        wind_sway = 0.035 * math.sin(t * 0.7 + 2.1)       # ~2 deg, slow wind, different phase
+        a = walk_sway + wind_sway
+        return (0, 0, math.sin(a/2), math.cos(a/2))
+    track("m_g_ribbon", "rotation", ribbon_sway)
+    track("m_g_band", "rotation", ribbon_sway)  # band follows ribbon
+
+    def dress_sway(t):
+        x, z, ph, mv = walk(t)
+        # dress swings side-to-side in time with steps (phase from walk), small angle
+        a = 0.03 * math.sin(ph) * mv    # ~1.7 deg, in phase with steps
+        return (0, 0, math.sin(a/2), math.cos(a/2))
+    track("m_g_dress", "rotation", dress_sway)
+
 
     # the door swings open and the cat tilts its head to watch; door closes behind her by 9.2s
     for part in ("m_door", "m_knob"):
