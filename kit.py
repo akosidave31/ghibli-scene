@@ -97,3 +97,88 @@ from style import C, PALETTE, STYLE, PROGRAMS  # noqa: E402
 
 # Camera for front-face culling in tri() - must be set before calling tri/poly/disc/rect
 CAM = np.array([0, 3.0, 15.0])
+
+# ------------------------------------------------------------------ output pipeline helpers
+import json, os, subprocess, wave
+
+def write_scene(OUT, GEO, programs, materials, buffers, geometry, nodes, tracks, DUR, FPS, render_resolution):
+    """Write the scene JSON and geometry buffers to disk."""
+    # Write geometry buffers
+    import numpy as np
+    for mat, (P, N) in M.items():
+        for key, arr, typ in [("p", np.array(P, np.float32), "vec3"),
+                              ("n", np.array(N, np.float32), "vec3"),
+                              ("i", np.arange(len(P), dtype=np.uint32), "u32")]:
+            arr.tofile(os.path.join(GEO, f"{mat}_{key}.bin"))
+            buffers[f"{mat}_{key}"] = {"file": f"geo/{mat}_{key}.bin", "type": typ, "count": len(arr)}
+        geometry["m_"+mat] = {"attributes": {"POSITION": f"{mat}_p", "NORMAL": f"{mat}_n"}, "indices": f"{mat}_i"}
+        node = {"name": "m_"+mat, "type": "mesh", "geometry": "m_"+mat, "materials": [mat]}
+        if mat in ("leaf", "leafHi", "fg", "bush", "grassA", "grassB", "far", "mid"):
+            node["visible_shadow"] = False
+        nodes.append(node)
+
+    json.dump({"version": 2, "programs": programs, "materials": materials, "buffers": buffers,
+               "geometry": geometry, "nodes": nodes, "animation": [{"name": "wind", "tracks": tracks}],
+               "render": {"resolution": render_resolution, "duration": DUR, "fps": FPS},
+               "composition": {"space": "3d", "view": {"program": "std/standard"}}},
+              open(os.path.join(OUT, "ghibli.json"), "w"))
+    print("scene written", flush=True)
+
+
+def render_scene(VORK, OUT, profile="std/final", resolution=None, at=None, out_file=None):
+    """Run vork render. Returns the output video path."""
+    scene_json = os.path.join(OUT, "ghibli.json")
+    if at:  # STILL quick-render branch
+        out = out_file or "/content/still.png"
+        subprocess.run([VORK, "render", scene_json, "--profile", profile, "--at", at,
+                        "--set", f"resolution={resolution}", "--out", out], check=True)
+        print("STILL DONE", flush=True)
+        raise SystemExit(0)
+
+    # Full render
+    out = out_file or os.path.join(OUT, "ghibli_silent.mp4")
+    subprocess.run([VORK, "render", scene_json, "--profile", profile, "--out", out], check=True)
+    return out
+
+
+# Reusable sound helpers
+def tone(midi, length, decay, harmonics=((1, 1.0), (2, 0.25), (3, 0.08)), SR=44100):
+    """Generate a tone with harmonics and envelope."""
+    import numpy as np
+    t = np.arange(int(length*SR))/SR
+    f = 440*2**((midi-69)/12)
+    s = sum(a*np.sin(2*np.pi*f*h*t) for h, a in harmonics)
+    env = np.minimum(1, t/0.012)*np.exp(-t/decay)*np.minimum(1, (length-t)/0.08)
+    return s*env
+
+
+def smooth(x, n):
+    """Smooth signal with moving average."""
+    import numpy as np
+    return np.convolve(x, np.ones(n)/n, mode="same")
+
+
+def add_sound(mix, sig, at, pan=0.0, gain=1.0, SR=44100):
+    """Add a signal to the mix at time 'at' with panning and gain."""
+    i = int(at*SR)
+    sig = sig[:max(0, mix.shape[0]-i)]
+    mix[i:i+len(sig), 0] += sig*gain*(1-pan)*0.5
+    mix[i:i+len(sig), 1] += sig*gain*(1+pan)*0.5
+
+
+def write_wav(mix, filepath, SR=44100):
+    """Write the mix to a WAV file."""
+    import numpy as np
+    mix *= 0.8/np.abs(mix).max()
+    with wave.open(filepath, "wb") as f:
+        f.setnchannels(2)
+        f.setsampwidth(2)
+        f.setframerate(SR)
+        f.writeframes((mix*32767).astype(np.int16).tobytes())
+
+
+def merge_audio_video(video_path, audio_path, output_path, bitrate="192k"):
+    """Merge video and audio with ffmpeg."""
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", video_path, "-i", audio_path,
+                    "-c:v", "copy", "-c:a", "aac", "-b:a", bitrate, "-shortest", output_path], check=True)
+    print(f"DONE: {output_path}")

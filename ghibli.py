@@ -7,6 +7,7 @@ from kit import (
     toon, flat, clone,
     tri, poly, disc, rect, box, limb, clump,
     materials, buffers, geometry, nodes, M,
+    write_scene, render_scene, tone, smooth, add_sound, write_wav, merge_audio_video,
 )
 
 random.seed(11)
@@ -792,16 +793,6 @@ if SHOT == "1":
     track("cam", "translation", push)
 
 # ------------------------------------------------------------------ write scene
-for mat, (P, N) in M.items():
-    for key, arr, typ in [("p", np.array(P, np.float32), "vec3"), ("n", np.array(N, np.float32), "vec3"),
-                          ("i", np.arange(len(P), dtype=np.uint32), "u32")]:
-        arr.tofile(os.path.join(GEO, f"{mat}_{key}.bin"))
-        buffers[f"{mat}_{key}"] = {"file": f"geo/{mat}_{key}.bin", "type": typ, "count": len(arr)}
-    geometry["m_"+mat] = {"attributes": {"POSITION": f"{mat}_p", "NORMAL": f"{mat}_n"}, "indices": f"{mat}_i"}
-    node = {"name": "m_"+mat, "type": "mesh", "geometry": "m_"+mat, "materials": [mat]}
-    if mat in ("leaf", "leafHi", "fg", "bush", "grassA", "grassB", "far", "mid"): node["visible_shadow"] = False
-    nodes.append(node)
-
 if SHOT == "1":
     nodes += [
      {"name": "sun", "type": "light", "shape": "sun", "translation": STYLE["sun_translation"], "target": [0, 0, 0],
@@ -823,29 +814,25 @@ else:
      {"name": "cam", "type": "camera", "translation": [0.7, 1.2, -0.5], "target": [-0.5, 0.95, -2.0],
       "material": {"program": "std/camera", "inputs": {"lens": 32}}}]
 
-json.dump({"version": 2, "programs": programs, "materials": materials, "buffers": buffers,
-           "geometry": geometry, "nodes": nodes, "animation": [{"name": "wind", "tracks": tracks}],
-           "render": {"resolution": [1280, 720], "duration": DUR, "fps": FPS},
-           "composition": {"space": "3d", "view": {"program": "std/standard"}}},
-          open(os.path.join(OUT, "ghibli.json"), "w"))
-print("scene written", flush=True)
+write_scene(OUT, GEO, programs, materials, buffers, geometry, nodes, tracks, DUR, FPS, [1280, 720])
 
 # ------------------------------------------------------------------ render
-import subprocess, wave
 VORK = os.environ.get("VORK_BIN")
-
 STILL = os.environ.get("STILL")
-if STILL:
-    subprocess.run([VORK, "render", os.path.join(OUT, "ghibli.json"), "--profile", "std/final", "--at", STILL, "--set", "resolution=960x540", "--out", "/content/still.png"], check=True)
-    print("STILL DONE", flush=True)
-    raise SystemExit(0)
 
-if VORK:
-    subprocess.run([VORK, "render", os.path.join(OUT, "ghibli.json"), "--profile", "std/final",
-                    "--out", os.path.join(OUT, "ghibli_silent.mp4")], check=True)
-else:
+if not VORK:
     print("Scene generated. Rendering skipped: VORK_BIN is not set.", flush=True)
     raise SystemExit(0)
+
+if STILL:
+    # STILL quick-render at 960x540
+    render_scene(VORK, OUT, profile="std/final", resolution="960x540", at=STILL, out_file="/content/still.png")
+    # render_scene raises SystemExit(0) after printing "STILL DONE"
+    # This line is never reached but kept for clarity
+    raise SystemExit(0)
+
+# Full render at scene resolution (1280x720)
+silent_mp4 = render_scene(VORK, OUT, profile="std/final")
 
 if SHOT == "1":
     # ------------------------------------------------------------------ sound (all synthesised, original melody)
@@ -853,21 +840,6 @@ if SHOT == "1":
     N = SR*DUR
     mix = np.zeros((N, 2))
     rng = np.random.default_rng(5)
-
-    def add(sig, at, pan=0.0, gain=1.0):
-        i = int(at*SR); sig = sig[:max(0, N-i)]
-        mix[i:i+len(sig), 0] += sig*gain*(1-pan)*0.5
-        mix[i:i+len(sig), 1] += sig*gain*(1+pan)*0.5
-
-    def smooth(x, n):
-        return np.convolve(x, np.ones(n)/n, mode="same")
-
-    def tone(midi, length, decay, harmonics=((1, 1.0), (2, 0.25), (3, 0.08))):
-        t = np.arange(int(length*SR))/SR
-        f = 440*2**((midi-69)/12)
-        s = sum(a*np.sin(2*np.pi*f*h*t) for h, a in harmonics)
-        env = np.minimum(1, t/0.012)*np.exp(-t/decay)*np.minimum(1, (length-t)/0.08)
-        return s*env
 
     t = np.arange(N)/SR
     for ch in (0, 1):   # wind, swelling slowly
@@ -880,7 +852,7 @@ if SHOT == "1":
             u = np.arange(int(0.09*SR))/SR
             f = rng.uniform(2600, 3600) + 9000*u*rng.choice([-1, 1])
             chirp = np.sin(2*np.pi*np.cumsum(f)/SR)*np.sin(np.pi*u/0.09)**2
-            add(chirp, at+k*0.13, pan, 0.09)
+            add_sound(mix, chirp, at+k*0.13, pan, 0.09, SR)
 
     # footsteps: soft, short grass thump with light rustle (~0.15s each)
     # play at each step using walk() phase timing
@@ -894,35 +866,32 @@ if SHOT == "1":
             thump = np.sin(2*np.pi*70*u) * np.exp(-u/0.03)
             rustle = smooth(rng.standard_normal(len(u)), 8) * np.exp(-u/0.05) * 0.3
             step_sound = (thump + rustle) * np.sin(np.pi*u/0.15)**2
-            add(step_sound, i/1000, x/5, 0.12)  # low volume, panned by x position
+            add_sound(mix, step_sound, i/1000, x/5, 0.12, SR)  # low volume, panned by x position
             last_step = step_idx
 
     # door creak open (5.7-6.6s)
     u = np.arange(int(0.9*SR))/SR
     creak = np.sin(2*np.pi*np.cumsum(180+120*u+25*np.sin(2*np.pi*23*u))/SR)
     creak_env = smooth(creak*(0.6+0.4*np.sin(2*np.pi*31*u)), 4) * np.sin(np.pi*u/0.9)**2
-    add(creak_env, 5.7, 0.3, 0.10)
+    add_sound(mix, creak_env, 5.7, 0.3, 0.10, SR)
 
     # door close click (8.4-9.2s) - soft wooden click
     u = np.arange(int(0.12*SR))/SR
     click = np.sin(2*np.pi*220*u) * np.exp(-u/0.015)
     click_env = click * np.sin(np.pi*u/0.12)**2
-    add(click_env, 8.4, 0.3, 0.08)
+    add_sound(mix, click_env, 8.4, 0.3, 0.08, SR)
 
     for at, note in [(0.3, 74), (0.8, 79), (1.3, 83), (2.1, 81), (2.6, 79), (3.1, 76), (3.9, 74), (4.4, 76),
                      (4.9, 79), (5.5, 81), (6.4, 83), (6.8, 86), (7.2, 91), (7.8, 86)]:   # music box
-        add(tone(note, 1.6, 0.5), at, 0.15, 0.2)
+        add_sound(mix, tone(note, 1.6, 0.5, SR=SR), at, 0.15, 0.2, SR)
     for at, chord in [(0.0, (55, 62, 71)), (2.0, (52, 59, 67)), (4.0, (48, 55, 64)), (5.6, (50, 57, 66)),
                       (6.8, (55, 62, 71, 74))]:   # soft pad
         for note in chord:
-            add(tone(note, 2.2, 1.4, ((1, 1.0), (2, 0.12))), at, 0.0, 0.07)
+            add_sound(mix, tone(note, 2.2, 1.4, ((1, 1.0), (2, 0.12)), SR=SR), at, 0.0, 0.07, SR)
 
     fade = np.minimum(1, t/0.3)*np.minimum(1, (DUR-t)/0.9)
     mix *= fade[:, None]
-    mix *= 0.8/np.abs(mix).max()
-    with wave.open(os.path.join(OUT, "sound.wav"), "wb") as f:
-        f.setnchannels(2); f.setsampwidth(2); f.setframerate(SR)
-        f.writeframes((mix*32767).astype(np.int16).tobytes())
+    write_wav(mix, os.path.join(OUT, "sound.wav"), SR)
 
 else:
     # ------------------------------------------------------------------ indoor sound (gentle ambient)
@@ -930,21 +899,6 @@ else:
     N = SR*DUR
     mix = np.zeros((N, 2))
     rng = np.random.default_rng(5)
-
-    def add(sig, at, pan=0.0, gain=1.0):
-        i = int(at*SR); sig = sig[:max(0, N-i)]
-        mix[i:i+len(sig), 0] += sig*gain*(1-pan)*0.5
-        mix[i:i+len(sig), 1] += sig*gain*(1+pan)*0.5
-
-    def smooth(x, n):
-        return np.convolve(x, np.ones(n)/n, mode="same")
-
-    def tone(midi, length, decay, harmonics=((1, 1.0), (2, 0.25), (3, 0.08))):
-        t = np.arange(int(length*SR))/SR
-        f = 440*2**((midi-69)/12)
-        s = sum(a*np.sin(2*np.pi*f*h*t) for h, a in harmonics)
-        env = np.minimum(1, t/0.012)*np.exp(-t/decay)*np.minimum(1, (length-t)/0.08)
-        return s*env
 
     t = np.arange(N)/SR
     # Gentle room ambience - soft wind through window
@@ -958,19 +912,14 @@ else:
         u = np.arange(int(0.4*SR))/SR
         creak = np.sin(2*np.pi*np.cumsum(120+80*u)/SR)
         creak_env = smooth(creak, 4) * np.sin(np.pi*u/0.4)**2 * 0.05
-        add(creak_env, at, 0.0, 0.08)
+        add_sound(mix, creak_env, at, 0.0, 0.08, SR)
 
     # Soft music box melody (quieter, more intimate)
     for at, note in [(1.0, 72), (2.5, 76), (4.0, 79), (5.5, 77), (7.0, 74), (8.5, 76)]:
-        add(tone(note, 2.0, 0.8), at, 0.0, 0.12)
+        add_sound(mix, tone(note, 2.0, 0.8, SR=SR), at, 0.0, 0.12, SR)
 
     fade = np.minimum(1, t/0.5)*np.minimum(1, (DUR-t)/1.0)
     mix *= fade[:, None]
-    mix *= 0.6/np.abs(mix).max()
-    with wave.open(os.path.join(OUT, "sound.wav"), "wb") as f:
-        f.setnchannels(2); f.setsampwidth(2); f.setframerate(SR)
-        f.writeframes((mix*32767).astype(np.int16).tobytes())
+    write_wav(mix, os.path.join(OUT, "sound.wav"), SR)
 
-subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", os.path.join(OUT, "ghibli_silent.mp4"), "-i", os.path.join(OUT, "sound.wav"),
-                "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", os.path.join(OUT, f"ghibli_shot{SHOT}.mp4")], check=True)
-print(f"DONE: /content/ghibli_shot{SHOT}.mp4")
+merge_audio_video(silent_mp4, os.path.join(OUT, "sound.wav"), os.path.join(OUT, f"ghibli_shot{SHOT}.mp4"))
