@@ -166,7 +166,7 @@ if SHOT == "1":
     tri("wall", (1.2, 2.2, 1.2), (1.2, 2.2, -1.2), (1.2, 3.55, 0))
     DOOR = [(0, 0), (0.8, 0), (0.8, 1.2), (0.67, 1.42), (0.4, 1.52), (0.13, 1.42), (0, 1.2)]
     flat("doorway", PALETTE["doorway"]); flat("knob", PALETTE["yellow"])
-    poly("doorway", [(1.75+x, y, 1.22) for x, y in DOOR])     # warm light behind the door
+    poly("doorway", [(1.75+x, y, 1.22) for x, y in DOOR])      # warm light behind the door, at doorway plane (z=1.22) just in front of wall front face (z=1.2)
 
     # ---- wooden door: 5 vertical planks + 4 gaps + frame ----
     # Door width 0.8, height ~1.52 (arched top). Planks at local x in [0, 0.8]
@@ -644,28 +644,67 @@ if SHOT == "1":
         return u*u*(3-2*u)
     def walk(t):
         e, s = ease(t, 0.5, 7.0), ease(t, 7.0, 9.0)   # to the door, then into the doorway (inside by 9s)
-        mv = max(min(1, 9*v*(1-v)) for v in (min(1, max(0, (t-0.5)/6.5)), min(1, max(0, (t-7.0)/2.0))))
+        # Walk phase mv: trapezoidal — ease in 0.6s, constant, ease out 0.8s before door
+        if t < 0.5:
+            mv_walk = 0.0
+        elif t < 1.1:
+            mv_walk = ease(t, 0.5, 1.1)
+        elif t < 6.2:
+            mv_walk = 1.0
+        elif t < 7.0:
+            mv_walk = 1.0 - ease(t, 6.2, 7.0)
+        else:
+            mv_walk = 0.0
+        # Doorway phase mv: triangular (original shape)
+        if t < 7.0:
+            mv_entry = 0.0
+        elif t < 9.0:
+            v = (t - 7.0) / 2.0
+            mv_entry = min(1.0, 9.0 * v * (1.0 - v))
+        else:
+            mv_entry = 0.0
+        mv = max(mv_walk, mv_entry)
         # follow stone path centre line exactly: cx = 2.2 - 2.6*s + 0.9*sin(s*4.7) where s = clamp((z-1.2)/9, 0, 1)
-        z = 10.2 - 9.0*e - 0.27*s
+        # Walk phase: z goes from 10.2 down to 1.28 at t=7.0 (was 1.2, now 1.28 to stand in front of doorway at z=1.22)
+        # Hold at 1.28 from t=7.0 to 8.0, then cottage_entry() takes her inside
+        if t < 7.0:
+            z = 10.2 - 9.0*e - 0.27*s
+        else:
+            # At t >= 7.0, hold at 1.28 (cottage_entry adds negative offset to move inside after 8.0)
+            z = 1.28
         sp = max(0.0, min(1.0, (z - 1.2) / 9.0))
         x = 2.2 - 2.6*sp + 0.9*math.sin(sp * 4.7)
         ph = (3.04*e + 0.27*s)/0.23*math.pi
-        return (x, z, ph, mv)
+        # Walking direction unit vector (forward = toward cottage)
+        if t < 7.0:
+            dx_dsp = -2.6 + 4.23*math.cos(sp * 4.7)
+            dz_dsp = 9.0
+            length = math.hypot(dx_dsp, dz_dsp)
+            tx = -dx_dsp / length
+            tz = -dz_dsp / length
+        else:
+            tx, tz = 0.0, -1.0
+        return (x, z, ph, mv, tx, tz)
     def cottage_entry(t):
         # Move girl into cottage (negative z, away from camera) between 8.0-8.5
         return -1.0 * ease(t, 8.0, 8.5)
 
     def body(t):
-        x, z, ph, mv = walk(t)
-        return (x, 0.03*abs(math.sin(ph))*mv, z + cottage_entry(t))
+        x, z, ph, mv, tx, tz = walk(t)
+        # Body bob: ~0.025 twice per stride, highest when a leg passes under (ph=0,π)
+        y_bob = 0.025 * abs(math.cos(ph)) * mv
+        return (x, y_bob, z + cottage_entry(t))
     for part in ("dress", "skin", "hair", "lock", "hat", "band", "ribbon"):
         track("m_g_"+part, "translation", body)
     # girl's shadow follows x,z only
     track("m_g_shadow", "translation", lambda t: (body(t)[0], 0, body(t)[2]))
     for side, k in (("L", 1), ("R", -1)):
         def leg(t, k=k):
-            x, z, ph, mv = walk(t)
-            return (x, 0.09*max(0, k*math.sin(ph))*mv, z + cottage_entry(t))
+            x, z, ph, mv, tx, tz = walk(t)
+            swing = max(0, k*math.sin(ph))      # 1 while this leg swings forward
+            y_lift = 0.04 * swing * mv          # small lift only while foot swings forward
+            fwd = 0.06 * k * math.sin(ph) * mv  # forward/back along walking direction, legs out of phase
+            return (x + fwd*tx, y_lift, z + cottage_entry(t) + fwd*tz)
         track("m_g_leg"+side, "translation", leg)
         track("m_g_shoe"+side, "translation", leg)
     for tag, k in (("L", -1), ("R", 1)):
@@ -673,8 +712,9 @@ if SHOT == "1":
             x, y, z = body(t)
             return (x+k*0.12, y+0.87, z)
         def swing(t, k=k):
-            x, z, ph, mv = walk(t)
-            a = 0.3*math.sin(ph)*mv
+            x, z, ph, mv, tx, tz = walk(t)
+            # ±18 degrees (0.314 rad), opposite to legs (k has opposite sign), slight lag (~0.15 rad)
+            a = 0.314 * k * math.sin(ph - 0.15) * mv
             return (0, 0, math.sin(a/2), math.cos(a/2))
         track("m_g_arm"+tag, "translation", shoulder)
         track("m_g_arm"+tag, "rotation", swing)
@@ -684,7 +724,7 @@ if SHOT == "1":
     # dress (m_g_dress): small side-to-side swing in time with steps
     # all rotations pivot around top of each part (origin at top); small angles (few degrees)
     def hair_sway(t):
-        x, z, ph, mv = walk(t)
+        x, z, ph, mv, tx, tz = walk(t)
         # walk sway lags slightly (phase offset ~0.15 rad), scaled by mv; wind sway continues when stopped
         walk_sway = 0.035 * math.sin(ph - 0.15) * mv      # ~2 deg, lags walk
         wind_sway = 0.025 * math.sin(t * 0.7 + 1.3)        # ~1.4 deg, slow wind
@@ -694,7 +734,7 @@ if SHOT == "1":
     track("m_g_lock", "rotation", hair_sway)  # lock follows hair
 
     def ribbon_sway(t):
-        x, z, ph, mv = walk(t)
+        x, z, ph, mv, tx, tz = walk(t)
         # ribbon has more sway, lags more, plus wind
         walk_sway = 0.05 * math.sin(ph - 0.25) * mv       # ~2.9 deg, lags more
         wind_sway = 0.035 * math.sin(t * 0.7 + 2.1)       # ~2 deg, slow wind, different phase
@@ -704,9 +744,9 @@ if SHOT == "1":
     track("m_g_band", "rotation", ribbon_sway)  # band follows ribbon
 
     def dress_sway(t):
-        x, z, ph, mv = walk(t)
-        # dress swings side-to-side in time with steps (phase from walk), small angle
-        a = 0.03 * math.sin(ph) * mv    # ~1.7 deg, in phase with steps
+        x, z, ph, mv, tx, tz = walk(t)
+        # Gentle side-to-side rock of the dress and torso, ±2 degrees (0.035 rad), once per stride
+        a = 0.035 * math.sin(ph) * mv   # ~2 deg, once per stride
         return (0, 0, math.sin(a/2), math.cos(a/2))
     track("m_g_dress", "rotation", dress_sway)
 
@@ -880,7 +920,7 @@ if SHOT == "1":
     # play at each step using walk() phase timing
     last_step = -1
     for i in range(DUR*1000):
-        x, z, ph, mv = walk(i/1000)
+        x, z, ph, mv, tx, tz = walk(i/1000)
         step_idx = int(ph / math.pi)
         if step_idx != last_step and mv > 0.05 and step_idx >= 0:
             u = np.arange(int(0.15*SR))/SR  # 0.15s per step
