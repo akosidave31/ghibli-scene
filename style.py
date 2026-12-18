@@ -176,7 +176,7 @@ Closure lit(ShadingContext ctx, Inputs inputs, Lighting light){
   float3 col=lerp(inputs.g1,inputs.g2,smoothstep(0.44,0.56,fbm(p*0.45)));
   // Add long soft streaks along x (wind direction): scale x down, y up for elongated bands
   float band = fbm(p*float2(0.08, 0.6));
-  col = lerp(col, lerp(inputs.band_shade, inputs.band_sun, smoothstep(0.4, 0.6, band)), 0.4);
+  col = lerp(col, lerp(inputs.band_shade, inputs.band_sun, smoothstep(0.45, 0.55, band)), 1.0);
   // Blend toward deep cool green as world z goes from 6 (far field) to 13 (near camera)
   float near_blend = smoothstep(6.0, 13.0, p.y);
   col = lerp(col, inputs.near, near_blend);
