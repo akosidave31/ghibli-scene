@@ -1,7 +1,7 @@
 # Ghibli-inspired story reel (vork)
 - ghibli.py builds each shot, renders it with vork (0.9.x) on Colab, then synthesises sound.
 - Renders only on a GPU (Colab T4); vork does not run in Termux. Never try to render here.
-- Keep ghibli.py as the single scene file. Do not split it.
+- style.py holds the shared look (shaders, PALETTE, STYLE). Scene files import it. Never change style.py for one scene; override in the scene file if needed.
 - Work only in ~/ghibli-scene. Never edit other folders.
 - No Co-Authored-By or Claude-Session lines in commits.
 - Follow WORKFLOW.md for every change. Follow ART.md for every visual change; if a request conflicts with ART.md, say so before editing.

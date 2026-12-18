@@ -48,7 +48,7 @@ flowchart TD
 - Every animation track must name an existing node.
 - Each per-object material slows the render, so reuse materials where you can.
 - Always render a still before the full film.
-- Keep ghibli.py as the only scene file. Do not split it.
+- style.py holds the shared look (shaders, PALETTE, STYLE). Scene files import it. Never change style.py for one scene; override in the scene file if needed.
 - Never add Co-Authored-By or Claude-Session lines to commits.
 - For camera or framing changes, render stills at 1 s and 5 s (STILL=1 and STILL=5) before the full film.
 - For refactors, run the Colab identity check (before rendering).
