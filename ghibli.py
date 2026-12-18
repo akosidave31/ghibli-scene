@@ -83,6 +83,7 @@ toon("door_gap", PALETTE["door_gap_sun"], PALETTE["door_gap_shade"], 9)
 toon("door_frame", PALETTE["door_frame_sun"], PALETTE["door_frame_shade"], 9)
 toon("leaf", PALETTE["leaf_sun"], PALETTE["leaf_shade"], 3)
 toon("leafHi", PALETTE["leafHi_sun"], PALETTE["leafHi_shade"], 4)
+toon("leafDeep", PALETTE["leafDeep_sun"], PALETTE["leafDeep_shade"], 3)
 toon("fg", PALETTE["fg_sun"], PALETTE["fg_shade"], 4)
 toon("bush", PALETTE["bush_sun"], PALETTE["bush_shade"], 2)
 toon("grassA", PALETTE["grassA_sun"], PALETTE["grassA_shade"], 2)
@@ -114,8 +115,8 @@ flat("mid", PALETTE["mid_sun"], PALETTE["mid_mist"], 4)
 materials["ground"] = {"program": "ground", "inputs": {"g1": C(PALETTE["ground_g1"]), "g2": C(PALETTE["ground_g2"]),
                        "path": C(PALETTE["ground_path"]), "shade": C(PALETTE["ground_shade"]), "near": C(PALETTE["ground_near"]),
                        "band_sun": C(PALETTE["ground_band_sun"]), "band_shade": C(PALETTE["ground_band_shade"])}}
-for n in ("leaf", "bush", "grassA", "stone"): materials[n]["inputs"]["hi"] = 1.0
-for n, a in [("leaf", 0.012), ("leafHi", 0.012), ("bush", 0.01), ("fg", 0.015), ("grassA", 0.12), ("grassB", 0.12),
+for n in ("leaf", "leafDeep", "bush", "grassA", "stone"): materials[n]["inputs"]["hi"] = 1.0
+for n, a in [("leaf", 0.012), ("leafHi", 0.012), ("leafDeep", 0.01), ("bush", 0.01), ("fg", 0.015), ("grassA", 0.12), ("grassB", 0.12),
              ("blade1", 0.12), ("blade2", 0.12), ("blade3", 0.12), ("blade4", 0.12), ("blade5", 0.12)]:
     materials[n]["inputs"]["sway"] = a
 for n in ("cloth1", "cloth2", "cloth3"):
@@ -238,22 +239,30 @@ if SHOT == "1":
     # Big tree on left: trunk with root flare, bends right then curves back, forks at y=2.3 into 3 main branches
     # Trunk: base at (-4.2, 0, z=0.2), root flare, leans right (toward cottage) to y=1.5, then curves back left
     limb([(-4.2, 0.0, 0.48), (-4.15, 0.5, 0.38), (-4.05, 1.0, 0.30), (-3.95, 1.5, 0.22), (-4.0, 2.0, 0.16), (-4.05, 2.3, 0.12)], 0.2, "bark")
-    # Fork at y=2.3 (x=-4.05, w=0.12) — 3 main branches rise into canopy
-    # Main branch 1: sweeps left and up
-    limb([(-4.05, 2.3, 0.12), (-4.6, 3.0, 0.08), (-5.2, 3.8, 0.05), (-5.6, 4.5, 0.03), (-5.8, 5.1, 0.02)], 0.21, "bark")
-    # Main branch 2: sweeps up and slightly right (toward cottage)
-    limb([(-4.05, 2.3, 0.12), (-3.6, 3.0, 0.08), (-3.1, 3.8, 0.05), (-2.8, 4.5, 0.03), (-2.6, 5.1, 0.02)], 0.21, "bark")
-    # Main branch 3: sweeps up and back (toward camera / positive z)
-    limb([(-4.05, 2.3, 0.12), (-3.85, 3.0, 0.08), (-3.6, 3.8, 0.05), (-3.45, 4.5, 0.03), (-3.4, 5.1, 0.02)], 0.22, "bark")
-    # Side branch 1: lower left (from trunk at y=1.5)
-    limb([(-3.95, 1.5, 0.22), (-4.4, 1.9, 0.10), (-4.7, 2.2, 0.06)], 0.21, "bark")
-    # Side branch 2: lower right (from trunk at y=1.5)
-    limb([(-3.95, 1.5, 0.22), (-3.5, 1.9, 0.10), (-3.2, 2.2, 0.06)], 0.21, "bark")
-    # Side branch 3: mid left (from trunk at y=2.0)
-    limb([(-4.0, 2.0, 0.16), (-4.5, 2.4, 0.08), (-4.8, 2.7, 0.05)], 0.21, "bark")
+    # Fork at y=2.3 (x=-4.05, w=0.12) — 3 main branches rise into canopy with gentle S-curves (2-3 segments each)
+    # Main branch 1: sweeps left and up - gentle S-curve
+    limb([(-4.05, 2.3, 0.12), (-4.4, 2.8, 0.09), (-4.8, 3.3, 0.07), (-5.3, 3.9, 0.05), (-5.7, 4.6, 0.03), (-5.9, 5.1, 0.02)], 0.21, "bark")
+    # Main branch 2: sweeps up and slightly right (toward cottage) - gentle S-curve
+    limb([(-4.05, 2.3, 0.12), (-3.7, 2.85, 0.09), (-3.3, 3.4, 0.07), (-2.9, 3.9, 0.05), (-2.6, 4.6, 0.03), (-2.4, 5.1, 0.02)], 0.21, "bark")
+    # Main branch 3: sweeps up and back (toward camera / positive z) - gentle S-curve
+    limb([(-4.05, 2.3, 0.12), (-3.9, 2.85, 0.09), (-3.7, 3.4, 0.07), (-3.5, 3.9, 0.05), (-3.4, 4.6, 0.03), (-3.35, 5.1, 0.02)], 0.22, "bark")
+    # Side branch 1: lower left (from trunk at y=1.5) - gentle curve
+    limb([(-3.95, 1.5, 0.22), (-4.25, 1.75, 0.14), (-4.6, 2.05, 0.09), (-4.9, 2.3, 0.06)], 0.21, "bark")
+    # Side branch 2: lower right (from trunk at y=1.5) - gentle curve
+    limb([(-3.95, 1.5, 0.22), (-3.65, 1.75, 0.14), (-3.3, 2.05, 0.09), (-3.0, 2.3, 0.06)], 0.21, "bark")
+    # Side branch 3: mid left (from trunk at y=2.0) - gentle curve
+    limb([(-4.0, 2.0, 0.16), (-4.3, 2.25, 0.11), (-4.65, 2.5, 0.07), (-4.95, 2.75, 0.05)], 0.21, "bark")
+    # Outer canopy clumps (leaf material) - sun-facing (upper left) brightest, lower/right mid-tone
+    # Positions: x (left to right), y (height), z (depth), scale
     for c in [(-4.2, 3.9, 0, 1.2), (-5.3, 3.25, 0.2, 0.9), (-3.1, 3.3, 0.3, 0.85), (-4.8, 4.8, -0.2, 0.85),
               (-3.4, 4.55, -0.1, 0.8), (-4.0, 3.0, 0.5, 0.75)]:
         clump(*c, n=int(1200*c[3]**2), size=0.11)
+    # Inner canopy clumps (leafDeep material) - slightly smaller, set further inside for depth
+    # Deep cool green (2e5141 sun / 1c3530 shade) so inside reads dark
+    # Camera at z=13.5: positive z = toward camera. Inner must be BEHIND (lower z) outer to be covered.
+    for c in [(-4.1, 3.7, -0.15, 1.0), (-5.0, 3.1, 0.05, 0.75), (-3.3, 3.1, 0.15, 0.7), (-4.5, 4.5, -0.4, 0.7),
+              (-3.5, 4.3, -0.2, 0.65), (-3.9, 2.9, 0.3, 0.6)]:
+        clump(*c, n=int(1200*c[3]**2), size=0.09, mat="leafDeep")
     limb([(7.6, 0, 0.2), (7.55, 2.0, 0.09)], -4)
     for c in [(7.6, 2.5, -4, 0.9), (6.9, 2.0, -3.9, 0.65), (8.3, 2.1, -3.9, 0.7)]:
         clump(*c, n=int(700*c[3]**2), size=0.12)

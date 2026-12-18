@@ -17,6 +17,7 @@ PALETTE = {
     "bark_sun":       "7d5030", "bark_shade":      "422d22",
     "leaf_sun":       "93bd48", "leaf_shade":      "356248",
     "leafHi_sun":     "c6dc5e", "leafHi_shade":    "74a04a",
+    "leafDeep_sun":   "2e5141", "leafDeep_shade":  "1c3530",
     "fg_sun":         "5c9446", "fg_shade":        "2b5442",
     "bush_sun":       "86b473", "bush_shade":      "4f8274",
     "grassA_sun":     "a6cc58", "grassA_shade":    "4f7f52",
