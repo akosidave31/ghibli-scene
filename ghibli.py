@@ -53,6 +53,17 @@ PALETTE = {
     # Ground shader
     "ground_g1":      "9cc454", "ground_g2":       "83b04a",
     "ground_path":    "dcc08a", "ground_shade":    "4a7a54",
+    # Doorway / cottage accents
+    "doorway":        "ffcc70",
+    # Butterflies
+    "butterfly_wing": "ff7a1a", "butterfly_edge":  "cc5500", "butterfly_dot":   "7a3010",
+    # Smoke puffs
+    "puff_white":     "f4f6f8", "puff_sky":        "a9c9e2",
+    # Sky light (environment)
+    "sky_top":        "1f64b4", "sky_low":         "d6eee4", "sky_white":       "fffaf0", "sky_shade":      "bccde6",
+    # Shot 2 - indoor room
+    "room_floor":     "8b5e3c", "room_wall_cream": "f5f0e1", "room_window_glow": "ffe8a0",
+    "room_table_leg_sun": "6b4426", "room_table_leg_shade": "3d2a1f",
 }
 
 # ------------------------------------------------------------------ shaders
@@ -295,7 +306,7 @@ if SHOT == "1":
                   R(u0*0.2+u1*0.8, t0-0.018+j, L), R(u1, t0+0.025, L), R(u1, t1, L), R(u0, t1, L)])
     tri("wall", (1.2, 2.2, 1.2), (1.2, 2.2, -1.2), (1.2, 3.55, 0))
     DOOR = [(0, 0), (0.8, 0), (0.8, 1.2), (0.67, 1.42), (0.4, 1.52), (0.13, 1.42), (0, 1.2)]
-    flat("doorway", "ffcc70"); flat("knob", "ffd23f"); clone("door", "trim")
+    flat("doorway", PALETTE["doorway"]); flat("knob", PALETTE["yellow"]); clone("door", "trim")
     poly("doorway", [(1.75+x, y, 1.22) for x, y in DOOR])     # warm light behind the door
     poly("door", [(x, y, 1.235) for x, y in DOOR])            # hinge at x=0, so it can swing
     disc("knob", 0.67, 0.72, 1.245, 0.045, 0.045)
@@ -503,11 +514,11 @@ if SHOT == "2":
         poly(m, [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], n)
 
     # Warm wooden floor (XZ plane at y=0)
-    flat("floor", "8b5e3c")
+    flat("floor", PALETTE["room_floor"])
     rect_xz("floor", -2.0, 0.0, 2.0, -3.0, 0.0, (0, 1, 0))
 
     # Ceiling (XZ plane at y=2.5)
-    flat("wall_cream", "f5f0e1")
+    flat("wall_cream", PALETTE["room_wall_cream"])
     rect_xz("wall_cream", -2.0, 0.0, 2.0, -3.0, 2.5, (0, -1, 0))
 
     # Back wall (XY plane at z=-3)
@@ -521,11 +532,11 @@ if SHOT == "2":
     rect_yz("wall_cream", 0.0, 0.0, 2.5, -3.0, 2.0, (-1, 0, 0))
 
     # Window on left wall - glass pane at x=-2.01 (slightly in front of wall)
-    flat("window_glass", "fff8e8")
+    flat("window_glass", PALETTE["white"])
     rect_yz("window_glass", 0.7, 0.0, 1.2, -3.0, -2.01, (1, 0, 0))
 
     # Window frame (trim) around the window opening
-    flat("trim", "5a3a33")
+    flat("trim", PALETTE["trim"])
     # Left frame (vertical at z=0)
     rect_yz("trim", 0.7, 0.0, 1.2, -0.02, -2.02, (1, 0, 0))
     # Right frame (vertical at z=-3)
@@ -538,12 +549,12 @@ if SHOT == "2":
     rect_xy("trim", -2.0, 0.7, -2.0, 0.74, 0.0, (1, 0, 0))
 
     # Window glow (emissive) behind the glass - at x=-2.03
-    flat("window_glow", "ffe8a0")
+    flat("window_glow", PALETTE["room_window_glow"])
     rect_yz("window_glow", 0.7, 0.0, 1.2, -3.0, -2.03, (1, 0, 0))
 
     # Small wooden table in middle
-    toon("table_top", "8a5a3a", "4f3636", 9)
-    toon("table_leg", "6b4426", "3d2a1f", 9)
+    toon("table_top", PALETTE["wood_sun"], PALETTE["wood_shade"], 9)
+    toon("table_leg", PALETTE["room_table_leg_sun"], PALETTE["room_table_leg_shade"], 9)
     # Table top
     box("table_top_geo", "table_top", [1.0, 0.05, 0.7], [0, 0.75, -1.5])
     # Table legs
@@ -551,7 +562,7 @@ if SHOT == "2":
         box(f"table_leg_{lx}_{lz}", "table_leg", [0.06, 0.7, 0.06], [lx, 0.35, lz])
 
     # Teapot on table
-    toon("teapot", "c4503a", "7c3542", 7)
+    toon("teapot", PALETTE["roofB_sun"], PALETTE["roofB_shade"], 7)
     box("teapot_body", "teapot", [0.2, 0.18, 0.2], [0, 0.95, -1.5])
     # Teapot spout
     box("teapot_spout", "teapot", [0.1, 0.04, 0.06], [0.25, 0.95, -1.5], 0.0)
@@ -596,7 +607,7 @@ if SHOT == "1":
     disc("g_skin", 0, 1.08, 0.03, 0.14, 0.12)        # head
 
     # girl's shadow: soft low-contrast flat disc
-    flat("g_shadow", "2f5a2a")  # darker green
+    flat("g_shadow", PALETTE["fg_shade"])  # darker green
     disc("g_shadow", 0, 0.12, 0, 0.245, 0.084)
 
     def ease(t, a, b):
@@ -684,7 +695,7 @@ if SHOT == "1":
 
     # smoke: overlapping puffs that fade into the sky
     geometry["puff"] = {"std": "sphere", "radius": 1}
-    white, sky = C("f4f6f8"), C("a9c9e2")
+    white, sky = C(PALETTE["puff_white"]), C(PALETTE["puff_sky"])
     for i in range(18):
         name = "puff%d" % i
         materials[name] = {"program": "flat", "inputs": {"col": white, "mist": white, "mist_h": 0.0}}
@@ -702,9 +713,9 @@ if SHOT == "1":
 
     # butterflies with flapping wings
     homes = [(-1.3, 1.5, 3.0), (-0.6, 2.2, 2.5), (0.9, 1.7, 3.5), (-2.6, 1.2, 3.2)]
-    WING_COL = "ff7a1a"   # saturated orange
-    EDGE_COL = "cc5500"   # darker orange edge
-    DOT_COL = "7a3010"    # dark orange-brown dot
+    WING_COL = PALETTE["butterfly_wing"]   # saturated orange
+    EDGE_COL = PALETTE["butterfly_edge"]   # darker orange edge
+    DOT_COL = PALETTE["butterfly_dot"]     # dark orange-brown dot
     for k, (hx, hy, hz) in enumerate(homes):
         flat("bw%d" % k, WING_COL)
         materials["bw%d" % k]["program"] = "flat_pure"
@@ -756,19 +767,19 @@ if SHOT == "1":
      {"name": "sun", "type": "light", "shape": "sun", "translation": [-12, 5, 8], "target": [0, 0, 0],
       "energy": 5.0, "angle": 0.01},
      {"name": "sky", "type": "light", "shape": "environment", "energy": 1,
-      "material": {"program": "sky", "inputs": {"top": C("1f64b4"), "low": C("d6eee4"),
-                   "white": C("fffaf0"), "shade": C("bccde6")}}},
+      "material": {"program": "sky", "inputs": {"top": C(PALETTE["sky_top"]), "low": C(PALETTE["sky_low"]),
+                   "white": C(PALETTE["sky_white"]), "shade": C(PALETTE["sky_shade"])}}},
      {"name": "cam", "type": "camera", "translation": [-0.3, 1.15, 13.5], "target": [0.5, 1.0, 2.0],
       "material": {"program": "std/camera", "inputs": {"lens": 35}}}]
 else:
     # Indoor lighting and camera
-    flat("window_light", "ffe8a0")
+    flat("window_light", PALETTE["room_window_glow"])
     # Warm light from window
     nodes += [
      {"name": "window_light", "type": "light", "shape": "rectangle", "translation": [-2.1, 0.95, -1.5], "target": [0, 0.95, -1.5],
       "energy": 4.0, "size": 1.0},
      {"name": "ambient", "type": "light", "shape": "environment", "energy": 0.3,
-      "material": {"program": "flat_pure", "inputs": {"col": C("fff8e8")}}},
+      "material": {"program": "flat_pure", "inputs": {"col": C(PALETTE["white"])}}},
      {"name": "cam", "type": "camera", "translation": [0.7, 1.2, -0.5], "target": [-0.5, 0.95, -2.0],
       "material": {"program": "std/camera", "inputs": {"lens": 32}}}]
 
