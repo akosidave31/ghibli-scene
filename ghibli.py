@@ -83,14 +83,6 @@ STYLE = {
     "sun_energy":          5.0,
 }
 
-# Placeholders in shader source
-TOON = TOON.replace("@SHADOW_TINT@", STYLE["shadow_tint"]).replace("@SHADOW_TINT_AMOUNT@", STYLE["shadow_tint_amount"])
-TOON = TOON.replace("@GUST_SPEED@", STYLE["gust_speed"]).replace("@GUST_PUSH@", STYLE["gust_push"]).replace("@GUST_BOOST@", STYLE["gust_boost"])
-TOON = TOON.replace("@RIM_COLOR@", STYLE["rim_color"]).replace("@RIM_AMOUNT@", STYLE["rim_amount"])
-TOON = TOON.replace("@DAB_AMOUNT@", STYLE["dab_amount"])
-
-GROUND = GROUND.replace("@SHADOW_TINT@", STYLE["shadow_tint"]).replace("@SHADOW_TINT_AMOUNT@", STYLE["shadow_tint_amount"])
-
 # ------------------------------------------------------------------ shaders
 COMMON = """import vork;
 float hash21(int2 p){ uint h=uint(p.x)*374761393u+uint(p.y)*668265263u;
@@ -216,6 +208,14 @@ Closure surface(ShadingContext ctx, Inputs inputs){
 }
 float3 environment(EnvironmentContext ctx, Inputs inputs){ return inputs.col; }
 """
+
+# Placeholder replacements after all shaders are defined
+TOON = TOON.replace("@SHADOW_TINT@", STYLE["shadow_tint"]).replace("@SHADOW_TINT_AMOUNT@", STYLE["shadow_tint_amount"])
+TOON = TOON.replace("@GUST_SPEED@", STYLE["gust_speed"]).replace("@GUST_PUSH@", STYLE["gust_push"]).replace("@GUST_BOOST@", STYLE["gust_boost"])
+TOON = TOON.replace("@RIM_COLOR@", STYLE["rim_color"]).replace("@RIM_AMOUNT@", STYLE["rim_amount"])
+TOON = TOON.replace("@DAB_AMOUNT@", STYLE["dab_amount"])
+
+GROUND = GROUND.replace("@SHADOW_TINT@", STYLE["shadow_tint"]).replace("@SHADOW_TINT_AMOUNT@", STYLE["shadow_tint_amount"])
 
 programs = {k: {"source": COMMON+v} for k, v in
             {"sky": SKY, "toon": TOON, "ground": GROUND, "flat": FLAT, "flat_pure": FLAT_PURE}.items()}
