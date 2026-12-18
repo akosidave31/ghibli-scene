@@ -44,6 +44,7 @@ PALETTE = {
     "skin_sun":       "f4cba2", "skin_shade":      "b97f6e",
     "hair_sun":       "6a4232", "hair_shade":      "3f2a33",
     "hat_sun":        "f0d584", "hat_shade":       "ab8a5c",
+    "girl_shadow":    "2f5a2a",
     # Flat emissive / UI
     "glow":           "ffd878", "trim":            "5a3a33",
     "white":          "fff8e8", "yellow":          "ffd23f",
@@ -607,7 +608,7 @@ if SHOT == "1":
     disc("g_skin", 0, 1.08, 0.03, 0.14, 0.12)        # head
 
     # girl's shadow: soft low-contrast flat disc
-    flat("g_shadow", PALETTE["fg_shade"])  # darker green
+    flat("g_shadow", PALETTE["girl_shadow"])  # 2f5a2a
     disc("g_shadow", 0, 0.12, 0, 0.245, 0.084)
 
     def ease(t, a, b):
