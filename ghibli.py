@@ -83,6 +83,8 @@ Closure lit(ShadingContext ctx, Inputs inputs, Lighting light){
   float2 p=ctx.rest_position.xy+ctx.rest_position.z*float2(0.7,1.3);
   float a=smoothstep(0.12,0.3,lum+(fbm(p*inputs.grain)-0.5)*0.22);
   float3 col=lerp(inputs.shade,inputs.sun,a);
+  float shadow = 1.0 - a;
+  col = lerp(col, float3(0.25,0.44,0.47), shadow * 0.35);
   float hi=smoothstep(0.5,0.7,lum+(fbm(p*inputs.grain*1.8+9.0)-0.5)*0.5);
   col=lerp(col,col*float3(1.4,1.3,0.85),hi*inputs.hi);
   col*=1.0+(dab(p*inputs.grain*2.0)-0.5)*0.22;
@@ -107,7 +109,10 @@ Closure lit(ShadingContext ctx, Inputs inputs, Lighting light){
   float t=length((p-float2(-3.6,0.2))/float2(2.4,1.3))+(fbm(p*2.5)-0.5)*0.5;
   float lum=dot(light.direct,float3(0.2126,0.7152,0.0722));
   float a=min(smoothstep(0.1,0.35,lum),smoothstep(0.85,1.0,t));
-  col=lerp(lerp(col,inputs.shade,0.65),col,a);
+  float3 base = lerp(lerp(col,inputs.shade,0.65),col,a);
+  float shadow = 1.0 - a;
+  base = lerp(base, float3(0.25,0.44,0.47), shadow * 0.35);
+  col = base;
   col*=1.0+(fbm(p*float2(0.45,3.2))-0.5)*0.42;
   col*=1.0+(dab(p*float2(3.0,6.0))-0.5)*0.3;
   float cs=smoothstep(0.42,0.6,fbm(p*float2(0.14,0.28)+4.0-float2(ctx.time*0.07,0.0)));
