@@ -235,21 +235,22 @@ if SHOT == "1":
                    (x+w*0.55, rope(x)-h+0.07, 1.03), (x+0.06, rope(x)-h-0.02, 1.03)], (-0.2, 0.3, 0.93))
 
     # ------------------------------------------------------------------ trees and bushes
-    # Big tree on left: trunk with root flare, 3 main branches + 3 side branches (using bark material)
-    # Trunk: base at (-4.2, 0, z=0.2), gently curves up, widens at base (root flare)
-    limb([(-4.2, 0.0, 0.48), (-4.18, 0.5, 0.38), (-4.15, 1.2, 0.28), (-4.1, 2.0, 0.18), (-4.05, 2.8, 0.12), (-4.0, 3.4, 0.08)], 0.2, "bark")
+    # Big tree on left: trunk with root flare, bends right then curves back, forks at y=2.3 into 3 main branches
+    # Trunk: base at (-4.2, 0, z=0.2), root flare, leans right (toward cottage) to y=1.5, then curves back left
+    limb([(-4.2, 0.0, 0.48), (-4.15, 0.5, 0.38), (-4.05, 1.0, 0.30), (-3.95, 1.5, 0.22), (-4.0, 2.0, 0.16), (-4.05, 2.3, 0.12)], 0.2, "bark")
+    # Fork at y=2.3 (x=-4.05, w=0.12) — 3 main branches rise into canopy
     # Main branch 1: sweeps left and up
-    limb([(-4.0, 3.4, 0.08), (-4.8, 4.2, 0.06), (-5.4, 4.9, 0.04), (-5.7, 5.4, 0.025)], 0.21, "bark")
-    # Main branch 2: sweeps up and slightly right
-    limb([(-4.0, 3.4, 0.08), (-3.5, 4.3, 0.06), (-3.0, 5.0, 0.04), (-2.7, 5.5, 0.025)], 0.21, "bark")
+    limb([(-4.05, 2.3, 0.12), (-4.6, 3.0, 0.08), (-5.2, 3.8, 0.05), (-5.6, 4.5, 0.03), (-5.8, 5.1, 0.02)], 0.21, "bark")
+    # Main branch 2: sweeps up and slightly right (toward cottage)
+    limb([(-4.05, 2.3, 0.12), (-3.6, 3.0, 0.08), (-3.1, 3.8, 0.05), (-2.8, 4.5, 0.03), (-2.6, 5.1, 0.02)], 0.21, "bark")
     # Main branch 3: sweeps up and back (toward camera / positive z)
-    limb([(-4.0, 3.4, 0.08), (-3.8, 4.1, 0.06), (-3.6, 4.8, 0.04), (-3.5, 5.3, 0.025)], 0.22, "bark")
-    # Side branch 1: lower left
-    limb([(-4.15, 2.0, 0.18), (-4.7, 2.5, 0.07), (-5.1, 2.9, 0.04)], 0.21, "bark")
-    # Side branch 2: lower right
-    limb([(-4.15, 2.0, 0.18), (-3.6, 2.6, 0.07), (-3.2, 3.0, 0.04)], 0.21, "bark")
-    # Side branch 3: mid left
-    limb([(-4.05, 2.8, 0.12), (-4.6, 3.3, 0.05), (-4.9, 3.7, 0.03)], 0.21, "bark")
+    limb([(-4.05, 2.3, 0.12), (-3.85, 3.0, 0.08), (-3.6, 3.8, 0.05), (-3.45, 4.5, 0.03), (-3.4, 5.1, 0.02)], 0.22, "bark")
+    # Side branch 1: lower left (from trunk at y=1.5)
+    limb([(-3.95, 1.5, 0.22), (-4.4, 1.9, 0.10), (-4.7, 2.2, 0.06)], 0.21, "bark")
+    # Side branch 2: lower right (from trunk at y=1.5)
+    limb([(-3.95, 1.5, 0.22), (-3.5, 1.9, 0.10), (-3.2, 2.2, 0.06)], 0.21, "bark")
+    # Side branch 3: mid left (from trunk at y=2.0)
+    limb([(-4.0, 2.0, 0.16), (-4.5, 2.4, 0.08), (-4.8, 2.7, 0.05)], 0.21, "bark")
     for c in [(-4.2, 3.9, 0, 1.2), (-5.3, 3.25, 0.2, 0.9), (-3.1, 3.3, 0.3, 0.85), (-4.8, 4.8, -0.2, 0.85),
               (-3.4, 4.55, -0.1, 0.8), (-4.0, 3.0, 0.5, 0.75)]:
         clump(*c, n=int(1200*c[3]**2), size=0.11)
