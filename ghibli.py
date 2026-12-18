@@ -15,6 +15,7 @@ rng_bushes = random.Random(102)
 rng_grass = random.Random(103)
 rng_flowers = random.Random(104)
 rng_details = random.Random(203)
+rng_overgrowth = random.Random(204)
 OUT = os.path.expanduser("~/ghibli-scene/output")
 GEO = os.path.join(OUT, "geo")
 os.makedirs(GEO, exist_ok=True)
@@ -419,6 +420,62 @@ if SHOT == "1":
     for _ in range(260):   # ivy
         t = rng_details.random()**1.4
         disc("leaf", 1.22+rng_details.uniform(-0.1, 0.42)*(1-t*0.6), t*1.9, 1.29+rng_details.random()*0.04, 0.06, 0.045, 6)
+
+    # ------------------------------------------------------------------ cottage overgrowth (new rng_overgrowth)
+    # Ivy on left wall (x=1.2): climbing band of small leaf clumps from ground up to just under roof edge,
+    # thicker at bottom. Wall spans y=[0, 2.2], z=[-1.2, 1.2]. Roof edge at y≈2.2.
+    for _ in range(120):
+        # t=0 at ground, t=1 at roof edge. Bias toward bottom: t^0.5 gives more near ground.
+        t = rng_overgrowth.random()**0.5
+        y = t * 2.0  # up to just under roof (y=2.0)
+        z = rng_overgrowth.uniform(-1.1, 1.1)  # across wall width
+        # Slight offset from wall surface
+        clump(1.22, y, z, 0.15, rng_overgrowth.randint(3, 6), 0.07, "leaf", rng=rng_overgrowth)
+
+    # Low bushes and flowering plants hugging base of front wall on both sides of door
+    # Door spans x=[1.75, 2.55] at z=1.22. Wall spans x=[1.2, 4.4] at z=1.2.
+    # Bushes on left side of door (x=[1.2, 1.75]) and right side (x=[2.55, 4.4])
+    # Keep at least 0.5 units from stone path center (x≈2.2) and door swing area
+    for side in ("left", "right"):
+        if side == "left":
+            x_range = (1.35, 1.7)   # left of door, clear of path
+        else:
+            x_range = (2.7, 4.2)    # right of door, clear of path
+        for _ in range(rng_overgrowth.randint(5, 8)):
+            x = rng_overgrowth.uniform(*x_range)
+            z = 1.35  # slightly in front of wall
+            r = rng_overgrowth.uniform(0.2, 0.35)
+            # Mix of bush and leafHi for variety
+            mat = rng_overgrowth.choice(["bush", "leafHi"])
+            clump(x, r*0.5, z, r, rng_overgrowth.randint(20, 35), 0.12, mat, rng=rng_overgrowth)
+        # Add a few flowering plants among the bushes
+        for _ in range(rng_overgrowth.randint(2, 4)):
+            x = rng_overgrowth.uniform(*x_range)
+            z = 1.4 + rng_overgrowth.uniform(-0.1, 0.1)
+            h = rng_overgrowth.uniform(0.3, 0.6)
+            # Stem from blade materials (reversed: near = darker)
+            blade_mat = rng_overgrowth.choice(["blade2", "blade3"])
+            lean = rng_overgrowth.uniform(-0.08, 0.08)
+            tri(blade_mat, (x-0.011, 0, z), (x+0.011, 0, z), (x+lean, h, z), (-0.3, 0.8, 0.5))
+            # Flower head
+            flower_mat = rng_overgrowth.choice(["white", "yellow", "cloth3"])
+            for k in range(rng_overgrowth.randint(5, 7)):
+                a = k * math.tau / rng_overgrowth.randint(5, 7)
+                disc(flower_mat, x + 0.06*math.cos(a), h + 0.06*math.sin(a), z + 0.015, 0.04, 0.03, 8)
+            disc("yellow", x, h, z + 0.02, 0.02, 0.02, 8)
+
+    # Small leafy plants at cottage corners (4 corners)
+    # Corners: front-left (1.2, 1.2), front-right (4.4, 1.2), back-left (1.2, -1.2), back-right (4.4, -1.2)
+    for cx, cz in [(1.2, 1.2), (4.4, 1.2), (1.2, -1.2), (4.4, -1.2)]:
+        for _ in range(rng_overgrowth.randint(2, 4)):
+            x = cx + rng_overgrowth.uniform(-0.3, 0.3)
+            z = cz + rng_overgrowth.uniform(-0.3, 0.3)
+            # Stay clear of door (front wall, x in [1.75, 2.55]) and path
+            if cz == 1.2 and 1.7 < x < 2.7:
+                continue
+            r = rng_overgrowth.uniform(0.15, 0.25)
+            clump(x, r*0.4, z, r, rng_overgrowth.randint(8, 15), 0.08, "leaf", rng=rng_overgrowth)
+
     # cat, right of the door; its head is separate so it can tilt
     CATX = 2.92
     disc("cat", CATX, 0.25, 1.75, 0.19, 0.25)
