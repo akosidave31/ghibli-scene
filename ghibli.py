@@ -257,47 +257,52 @@ if SHOT == "1":
         return z > 1.2 and abs(x-(2.2-2.6*s+0.9*math.sin(s*4.7))) < 0.4+0.5*s
     made = 0
     # 5 blade materials: blade1 (deep cool blue-green) through blade5 (warm sunlit yellow-green)
-    # Use darker colours more toward bottom/front (lower z), lighter ones higher up/back (higher z)
+    # REVERSED: camera at z=13.5, so near-camera (high z ~8-10) = darkest (blade1, blade2);
+    # middle field (lower z ~-6 to 4) = lighter (blade4, blade5)
     blade_mats = ["blade1", "blade2", "blade3", "blade4", "blade5"]
     while made < 1100:
         x, z = random.uniform(-10, 10), random.uniform(-6, 10)
         if blocked(x, z): continue
-        # Pick blade material based on z position: darker (blade1, blade2) at front/lower z, lighter (blade4, blade5) at back/higher z
-        # z ranges roughly -6 to 10, map to 0-4 index
-        z_norm = (z + 6) / 16  # 0 at z=-6, 1 at z=10
-        mat_idx = int(z_norm * 4.5)  # 0-4
+        # Pick blade material based on z position: REVERSED - dark at high z (near camera), light at low z (far)
+        # z ranges roughly -6 to 10, map to 0-4 index where 0=dark (blade1), 4=light (blade5)
+        z_norm = (10 - z) / 16  # 0 at z=10 (near cam), 1 at z=-6 (far)
+        mat_idx = max(0, min(4, int(z_norm * 4.5)))  # 0-4
         mat_idx = max(0, min(4, mat_idx))
         blade_mat = blade_mats[mat_idx]
-        n_blades = random.randint(6, 9)
+        # Foreground denser: double blades for z > 8, taller (up to ~0.45)
+        if z > 8:
+            n_blades = random.randint(12, 18)  # ~2x density
+            h = random.uniform(0.08, 0.45) if random.random() < 0.4 else random.uniform(0.15, 0.35)
+        else:
+            n_blades = random.randint(6, 9)
+            h = random.uniform(0.04, 0.30) if random.random() < 0.4 else random.uniform(0.08, 0.22)
         for _ in range(n_blades):
             bx, bz = x+random.uniform(-0.12, 0.12), z+random.uniform(-0.07, 0.07)
-            # More varied height: some short (0.04-0.12), some tall (0.15-0.30)
-            h = random.uniform(0.04, 0.30) if random.random() < 0.4 else random.uniform(0.08, 0.22)
             # Slight lean in wind direction (positive x)
             lean = h * random.uniform(0.15, 0.45)
             # Half as wide: 0.011 instead of 0.022
             tri(blade_mat, (bx-0.011, 0, bz), (bx+0.011, 0, bz), (bx+lean, h, bz), (-0.3, 0.8, 0.5))
         made += 1
     made = 0
-    while made < 70:
+    while made < 35:  # half as many (70 -> 35)
         x, z = random.uniform(-8, 8), random.uniform(0, 8.5)
         if blocked(x, z): continue
         mat = random.choice(["white", "white", "yellow", "cloth3"])
         for _ in range(7):
-            disc(mat, x+random.uniform(-0.3, 0.3), random.uniform(0.14, 0.27), z+random.uniform(-0.15, 0.15), 0.035, 0.03, 6)
+            disc(mat, x+random.uniform(-0.3, 0.3), random.uniform(0.14, 0.27), z+random.uniform(-0.15, 0.15), 0.0245, 0.021, 6)  # ~0.7x size
         made += 1
 
 
-    # ------------------------------------------------------------------ FOREGROUND FLOWER CLUSTERS
+    # ------------------------------------------------------------------ FOREGROUND FLOWER CLUSTERS (toned down: half count, 0.7x size)
     random.seed(73)
 
     # Dense flower patches in the near foreground
     flower_patches = [
-        (-7.0, -4.0, 1.5, 24),
-        (-3.8, -5.0, 1.2, 20),
-        (0.0, -5.2, 1.4, 22),
-        (4.0, -4.8, 1.4, 23),
-        (7.0, -3.8, 1.5, 24),
+        (-7.0, -4.0, 1.5, 12),  # half count
+        (-3.8, -5.0, 1.2, 10),
+        (0.0, -5.2, 1.4, 11),
+        (4.0, -4.8, 1.4, 11),
+        (7.0, -3.8, 1.5, 12),
     ]
 
     for cx, cz, radius, count in flower_patches:
@@ -309,10 +314,11 @@ if SHOT == "1":
                 continue
 
             height = random.uniform(0.28, 0.75)
-            size = random.uniform(0.055, 0.105)
+            size = random.uniform(0.055, 0.105) * 0.7  # 0.7x size
 
-            z_norm = (z + 6) / 16
-            mat_idx = int(z_norm * 4.5)
+            # REVERSED: high z (near cam) = dark, low z (far) = light
+            z_norm = (10 - z) / 16
+            mat_idx = max(0, min(4, int(z_norm * 4.5)))
             mat_idx = max(0, min(4, mat_idx))
             stem_mat = blade_mats[mat_idx]
             lean = random.uniform(-0.12, 0.12)
@@ -384,8 +390,9 @@ if SHOT == "1":
     for _ in range(260):   # tall grass in front
         x, z = random.uniform(-8, 8), random.uniform(4, 7.5)
         if blocked(x, z): continue
-        z_norm = (z + 6) / 16
-        mat_idx = int(z_norm * 4.5)
+        # REVERSED: high z (near cam) = dark, low z (far) = light
+        z_norm = (10 - z) / 16
+        mat_idx = max(0, min(4, int(z_norm * 4.5)))
         mat_idx = max(0, min(4, mat_idx))
         blade_mat = blade_mats[mat_idx]
         for k in range(7):
@@ -401,8 +408,9 @@ if SHOT == "1":
     for x0, x1 in [(-5.4, -3.0), (3.4, 5.4)]:   # corner plants
         for _ in range(130):
             x, z = random.uniform(x0, x1), random.uniform(5.8, 7.0)
-            z_norm = (z + 6) / 16
-            mat_idx = int(z_norm * 4.5)
+            # REVERSED: high z (near cam) = dark, low z (far) = light
+            z_norm = (10 - z) / 16
+            mat_idx = max(0, min(4, int(z_norm * 4.5)))
             mat_idx = max(0, min(4, mat_idx))
             blade_mat = blade_mats[mat_idx]
             h, lean = random.uniform(0.35, 1.0), random.uniform(-0.3, 0.45)
