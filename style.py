@@ -14,6 +14,7 @@ PALETTE = {
     "roofD_sun":      "e58450", "roofD_shade":     "96485a",
     # Wood / vegetation
     "wood_sun":       "8a5a3a", "wood_shade":      "4f3636",
+    "bark_sun":       "7d5030", "bark_shade":      "422d22",
     "leaf_sun":       "93bd48", "leaf_shade":      "356248",
     "leafHi_sun":     "c6dc5e", "leafHi_shade":    "74a04a",
     "fg_sun":         "5c9446", "fg_shade":        "2b5442",
