@@ -64,7 +64,7 @@ float3 environment(EnvironmentContext ctx, Inputs inputs){
 """
 
 TOON = """
-struct Inputs { float3 sun=float3(0.3,0.5,0.1); float3 shade=float3(0.05,0.15,0.08); float grain=5.0;
+struct Inputs { float3 sun=float3(0.4,0.5,0.15); float3 shade=float3(0.06,0.14,0.16); float grain=5.0;
   float hi=0.0; float sway=0.0; float top=0.0; };
 float3 displace(DisplacementContext ctx, Inputs inputs){
   float3 p=ctx.POSITION;
@@ -81,9 +81,9 @@ Closure surface(ShadingContext ctx, Inputs inputs){ Closure c={}; c.specular_wei
 Closure lit(ShadingContext ctx, Inputs inputs, Lighting light){
   float lum=dot(light.direct,float3(0.2126,0.7152,0.0722));
   float2 p=ctx.rest_position.xy+ctx.rest_position.z*float2(0.7,1.3);
-  float a=smoothstep(0.19,0.27,lum+(fbm(p*inputs.grain)-0.5)*0.22);
+  float a=smoothstep(0.12,0.3,lum+(fbm(p*inputs.grain)-0.5)*0.22);
   float3 col=lerp(inputs.shade,inputs.sun,a);
-  float hi=smoothstep(0.56,0.66,lum+(fbm(p*inputs.grain*1.8+9.0)-0.5)*0.5);
+  float hi=smoothstep(0.5,0.7,lum+(fbm(p*inputs.grain*1.8+9.0)-0.5)*0.5);
   col=lerp(col,col*float3(1.4,1.3,0.85),hi*inputs.hi);
   col*=1.0+(dab(p*inputs.grain*2.0)-0.5)*0.22;
   col*=lerp(float3(0.92,0.97,1.08),float3(1.08,1.02,0.9),dab(p*inputs.grain*0.7+5.0));
@@ -94,8 +94,8 @@ Closure lit(ShadingContext ctx, Inputs inputs, Lighting light){
 """
 
 GROUND = """
-struct Inputs { float3 g1=float3(0.3,0.5,0.1); float3 g2=float3(0.2,0.4,0.08);
-  float3 path=float3(0.7,0.5,0.25); float3 shade=float3(0.07,0.2,0.09); };
+struct Inputs { float3 g1=float3(0.35,0.5,0.12); float3 g2=float3(0.25,0.4,0.09);
+  float3 path=float3(0.7,0.5,0.25); float3 shade=float3(0.08,0.18,0.2); };
 Closure surface(ShadingContext ctx, Inputs inputs){ Closure c={}; c.specular_weight=0.0; return c; }
 Closure lit(ShadingContext ctx, Inputs inputs, Lighting light){
   float2 p=ctx.POSITION.xz;
@@ -106,7 +106,7 @@ Closure lit(ShadingContext ctx, Inputs inputs, Lighting light){
   if(p.y>1.2) col=lerp(col,inputs.path,1.0-smoothstep(w-0.06,w+0.06,d));
   float t=length((p-float2(-3.6,0.2))/float2(2.4,1.3))+(fbm(p*2.5)-0.5)*0.5;
   float lum=dot(light.direct,float3(0.2126,0.7152,0.0722));
-  float a=min(smoothstep(0.15,0.3,lum),smoothstep(0.85,1.0,t));
+  float a=min(smoothstep(0.1,0.35,lum),smoothstep(0.85,1.0,t));
   col=lerp(lerp(col,inputs.shade,0.65),col,a);
   col*=1.0+(fbm(p*float2(0.45,3.2))-0.5)*0.42;
   col*=1.0+(dab(p*float2(3.0,6.0))-0.5)*0.3;
@@ -690,8 +690,8 @@ for mat, (P, N) in M.items():
 
 if SHOT == "1":
     nodes += [
-     {"name": "sun", "type": "light", "shape": "sun", "translation": [-5.5, 7, 4.5], "target": [0, 0, 0],
-      "energy": 3.14159, "angle": 0.01},
+     {"name": "sun", "type": "light", "shape": "sun", "translation": [-12, 5, 8], "target": [0, 0, 0],
+      "energy": 5.0, "angle": 0.01},
      {"name": "sky", "type": "light", "shape": "environment", "energy": 1,
       "material": {"program": "sky", "inputs": {"top": C("1f64b4"), "low": C("d6eee4"),
                    "white": C("fffaf0"), "shade": C("bccde6")}}},
