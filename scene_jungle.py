@@ -24,6 +24,15 @@ os.makedirs(GEO, exist_ok=True)
 FPS = 24
 DUR = 10
 
+# ------------------------------------------------------------------ Feature toggles (layout step: only trees and canopy)
+FEATURES = {
+    "trees": True,
+    "vines": False,
+    "foreground_foliage": False,
+    "flowers": False,
+    "canopy": True,
+}
+
 # ------------------------------------------------------------------ Jungle palette & style overrides (do not change style.py)
 JUNGLE_PALETTE = {
     # Ground
@@ -54,8 +63,10 @@ JUNGLE_STYLE = {
 }
 
 # ------------------------------------------------------------------ Camera: low on left bank, looking along river curve
-CAM = np.array([-8.0, 1.2, 2.0])  # left bank, low height, near river start
-TARGET = np.array([-4.0, 1.0, -12.0])  # looking along river as it curves away
+# CAM at (-12, 1.2, 4): on left bank, 1.2 high, >2 units from any object (nearest left bank ~3.8 units at t=0)
+# TARGET at river center t=0.15: water fills lower-middle, curves away into distance
+CAM = np.array([-12.0, 1.2, 4.0])
+TARGET = np.array([-6.16, 0.5, -3.67])
 
 # Build programs from PROGRAMS (a copy, so we can override without changing style.py)
 programs = dict(PROGRAMS)
@@ -244,121 +255,126 @@ def place_jungle_tree(cx, cz, scale=1.0, rng=None):
     limb(trunk_pts, cz, "jungle_bark")
 
     # Canopy clumps - outer (lighter) and inner (darker)
-    canopy_base_y = 7.0 * scale
-    canopy_radius = 3.5 * scale
-    n_outer = int(800 * scale**2)
-    n_inner = int(500 * scale**2)
+    if FEATURES["canopy"]:
+        canopy_base_y = 7.0 * scale
+        canopy_radius = 3.5 * scale
+        n_outer = int(800 * scale**2)
+        n_inner = int(500 * scale**2)
 
-    clump(cx, canopy_base_y, cz, canopy_radius, n_outer, 0.25*scale, "jungle_leaf", rng=rng)
-    clump(cx, canopy_base_y + 0.5*scale, cz, canopy_radius*0.8, n_inner, 0.2*scale, "jungle_leafDeep", rng=rng)
-    clump(cx, canopy_base_y + 1.5*scale, cz, canopy_radius*0.6, int(300*scale**2), 0.15*scale, "jungle_leafHi", rng=rng)
+        clump(cx, canopy_base_y, cz, canopy_radius, n_outer, 0.25*scale, "jungle_leaf", rng=rng)
+        clump(cx, canopy_base_y + 0.5*scale, cz, canopy_radius*0.8, n_inner, 0.2*scale, "jungle_leafDeep", rng=rng)
+        clump(cx, canopy_base_y + 1.5*scale, cz, canopy_radius*0.6, int(300*scale**2), 0.15*scale, "jungle_leafHi", rng=rng)
 
     # Vines hanging from canopy - use poly directly for 3D vines
-    for _ in range(int(30*scale)):
-        vx = cx + rng.uniform(-canopy_radius*0.9, canopy_radius*0.9)
-        vz = cz + rng.uniform(-canopy_radius*0.9, canopy_radius*0.9)
-        vy_start = canopy_base_y + rng.uniform(-1.0, 1.5)*scale
-        vine_len = rng.uniform(3.0, 6.0)*scale
-        # Build vine as a series of connected quads in 3D
-        vx1 = vx + rng.uniform(-0.2, 0.2)*scale
-        vz1 = vz + rng.uniform(-0.2, 0.2)*scale
-        vy1 = vy_start - vine_len*0.5
-        vx2 = vx + rng.uniform(-0.3, 0.3)*scale
-        vz2 = vz + rng.uniform(-0.3, 0.3)*scale
-        vy2 = vy_start - vine_len
-        w0, w1, w2 = 0.02*scale, 0.015*scale, 0.01*scale
-        poly("jungle_vine", [(vx-w0, vy_start, vz-w0), (vx+w0, vy_start, vz+w0),
-                              (vx1+w1, vy1, vz1+w1), (vx1-w1, vy1, vz1-w1)])
-        poly("jungle_vine", [(vx1-w1, vy1, vz1-w1), (vx1+w1, vy1, vz1+w1),
-                              (vx2+w2, vy2, vz2+w2), (vx2-w2, vy2, vz2-w2)])
+    if FEATURES["vines"]:
+        for _ in range(int(30*scale)):
+            vx = cx + rng.uniform(-canopy_radius*0.9, canopy_radius*0.9)
+            vz = cz + rng.uniform(-canopy_radius*0.9, canopy_radius*0.9)
+            vy_start = canopy_base_y + rng.uniform(-1.0, 1.5)*scale
+            vine_len = rng.uniform(3.0, 6.0)*scale
+            # Build vine as a series of connected quads in 3D
+            vx1 = vx + rng.uniform(-0.2, 0.2)*scale
+            vz1 = vz + rng.uniform(-0.2, 0.2)*scale
+            vy1 = vy_start - vine_len*0.5
+            vx2 = vx + rng.uniform(-0.3, 0.3)*scale
+            vz2 = vz + rng.uniform(-0.3, 0.3)*scale
+            vy2 = vy_start - vine_len
+            w0, w1, w2 = 0.02*scale, 0.015*scale, 0.01*scale
+            poly("jungle_vine", [(vx-w0, vy_start, vz-w0), (vx+w0, vy_start, vz+w0),
+                                  (vx1+w1, vy1, vz1+w1), (vx1-w1, vy1, vz1-w1)])
+            poly("jungle_vine", [(vx1-w1, vy1, vz1-w1), (vx1+w1, vy1, vz1+w1),
+                                  (vx2+w2, vy2, vz2+w2), (vx2-w2, vy2, vz2-w2)])
 
-# Place trees along river banks (left and right)
-# Left bank trees (camera side)
-for i in range(12):
-    t = 0.05 + i * 0.075
-    cx, cz = river_centerline(t)
-    w = river_width(t) / 2.0
-    # Perpendicular to river
-    cx2, cz2 = river_centerline(t + 0.01)
-    tx, tz = cx2 - cx, cz2 - cz
-    length = math.hypot(tx, tz)
-    nx, nz = -tz/length, tx/length if length > 0 else (0, 1)
-    # Place on left bank (outside river)
-    tree_x = cx - nx * (w + 2.0 + rng_trees.uniform(0, 3.0))
-    tree_z = cz - nz * (w + 2.0 + rng_trees.uniform(0, 3.0))
-    place_jungle_tree(tree_x, tree_z, rng_trees.uniform(0.7, 1.3), rng=rng_trees)
+# Place trees along river banks (left and right) - set back at least 1.5 units from water
+if FEATURES["trees"]:
+    # Left bank trees (camera side)
+    for i in range(12):
+        t = 0.05 + i * 0.075
+        cx, cz = river_centerline(t)
+        w = river_width(t) / 2.0
+        # Perpendicular to river
+        cx2, cz2 = river_centerline(t + 0.01)
+        tx, tz = cx2 - cx, cz2 - cz
+        length = math.hypot(tx, tz)
+        nx, nz = -tz/length, tx/length if length > 0 else (0, 1)
+        # Place on left bank (outside river), at least 1.5 units from water
+        tree_x = cx - nx * (w + 2.0 + rng_trees.uniform(0, 3.0))
+        tree_z = cz - nz * (w + 2.0 + rng_trees.uniform(0, 3.0))
+        place_jungle_tree(tree_x, tree_z, rng_trees.uniform(0.7, 1.3), rng=rng_trees)
 
-# Right bank trees
-for i in range(10):
-    t = 0.1 + i * 0.09
-    cx, cz = river_centerline(t)
-    w = river_width(t) / 2.0
-    cx2, cz2 = river_centerline(t + 0.01)
-    tx, tz = cx2 - cx, cz2 - cz
-    length = math.hypot(tx, tz)
-    nx, nz = -tz/length, tx/length if length > 0 else (0, 1)
-    # Place on right bank
-    tree_x = cx + nx * (w + 2.0 + rng_trees.uniform(0, 3.0))
-    tree_z = cz + nz * (w + 2.0 + rng_trees.uniform(0, 3.0))
-    place_jungle_tree(tree_x, tree_z, rng_trees.uniform(0.7, 1.3), rng=rng_trees)
+    # Right bank trees
+    for i in range(10):
+        t = 0.1 + i * 0.09
+        cx, cz = river_centerline(t)
+        w = river_width(t) / 2.0
+        cx2, cz2 = river_centerline(t + 0.01)
+        tx, tz = cx2 - cx, cz2 - cz
+        length = math.hypot(tx, tz)
+        nx, nz = -tz/length, tx/length if length > 0 else (0, 1)
+        # Place on right bank, at least 1.5 units from water
+        tree_x = cx + nx * (w + 2.0 + rng_trees.uniform(0, 3.0))
+        tree_z = cz + nz * (w + 2.0 + rng_trees.uniform(0, 3.0))
+        place_jungle_tree(tree_x, tree_z, rng_trees.uniform(0.7, 1.3), rng=rng_trees)
 
-# Far background trees (smaller, darker)
-for i in range(15):
-    t = 0.5 + i * 0.03
-    cx, cz = river_centerline(t)
-    w = river_width(t) / 2.0
-    cx2, cz2 = river_centerline(t + 0.01)
-    tx, tz = cx2 - cx, cz2 - cz
-    length = math.hypot(tx, tz)
-    nx, nz = -tz/length, tx/length if length > 0 else (0, 1)
-    side = rng_trees.choice([-1, 1])
-    tree_x = cx + side * nx * (w + 5.0 + rng_trees.uniform(0, 8.0))
-    tree_z = cz + side * nz * (w + 5.0 + rng_trees.uniform(0, 8.0))
-    place_jungle_tree(tree_x, tree_z, rng_trees.uniform(0.4, 0.7), rng=rng_trees)
+    # Far background trees (smaller, darker)
+    for i in range(15):
+        t = 0.5 + i * 0.03
+        cx, cz = river_centerline(t)
+        w = river_width(t) / 2.0
+        cx2, cz2 = river_centerline(t + 0.01)
+        tx, tz = cx2 - cx, cz2 - cz
+        length = math.hypot(tx, tz)
+        nx, nz = -tz/length, tx/length if length > 0 else (0, 1)
+        side = rng_trees.choice([-1, 1])
+        tree_x = cx + side * nx * (w + 5.0 + rng_trees.uniform(0, 8.0))
+        tree_z = cz + side * nz * (w + 5.0 + rng_trees.uniform(0, 8.0))
+        place_jungle_tree(tree_x, tree_z, rng_trees.uniform(0.4, 0.7), rng=rng_trees)
 
 # ------------------------------------------------------------------ Foreground foliage on left bank (camera side)
 # Dense undergrowth, ferns, large leaves near camera
-for i in range(40):
-    # Near camera on left bank
-    t = rng_foliage.uniform(0.0, 0.15)
-    cx, cz = river_centerline(t)
-    w = river_width(t) / 2.0
-    cx2, cz2 = river_centerline(t + 0.01)
-    tx, tz = cx2 - cx, cz2 - cz
-    length = math.hypot(tx, tz)
-    nx, nz = -tz/length, tx/length if length > 0 else (0, 1)
-    # On left bank, between camera and river
-    fx = cx - nx * (w + rng_foliage.uniform(-1.0, 4.0))
-    fz = cz - nz * (w + rng_foliage.uniform(-1.0, 4.0))
+if FEATURES["foreground_foliage"]:
+    for i in range(40):
+        # Near camera on left bank
+        t = rng_foliage.uniform(0.0, 0.15)
+        cx, cz = river_centerline(t)
+        w = river_width(t) / 2.0
+        cx2, cz2 = river_centerline(t + 0.01)
+        tx, tz = cx2 - cx, cz2 - cz
+        length = math.hypot(tx, tz)
+        nx, nz = -tz/length, tx/length if length > 0 else (0, 1)
+        # On left bank, between camera and river
+        fx = cx - nx * (w + rng_foliage.uniform(-1.0, 4.0))
+        fz = cz - nz * (w + rng_foliage.uniform(-1.0, 4.0))
 
-    # Clump of large foreground leaves
-    clump(fx, rng_foliage.uniform(0.1, 0.5), fz,
-          rng_foliage.uniform(0.5, 1.2),
-          rng_foliage.randint(15, 30),
-          rng_foliage.uniform(0.15, 0.35),
-          "jungle_fg", rng=rng_foliage)
+        # Clump of large foreground leaves
+        clump(fx, rng_foliage.uniform(0.1, 0.5), fz,
+              rng_foliage.uniform(0.5, 1.2),
+              rng_foliage.randint(15, 30),
+              rng_foliage.uniform(0.15, 0.35),
+              "jungle_fg", rng=rng_foliage)
 
 # ------------------------------------------------------------------ Flower accents along banks
-for i in range(60):
-    t = rng_details.uniform(0.0, 0.8)
-    cx, cz = river_centerline(t)
-    w = river_width(t) / 2.0
-    cx2, cz2 = river_centerline(t + 0.01)
-    tx, tz = cx2 - cx, cz2 - cz
-    length = math.hypot(tx, tz)
-    nx, nz = -tz/length, tx/length if length > 0 else (0, 1)
-    side = rng_details.choice([-1, 1])
-    fx = cx + side * nx * (w + 0.5 + rng_details.uniform(0, 2.0))
-    fz = cz + side * nz * (w + 0.5 + rng_details.uniform(0, 2.0))
+if FEATURES["flowers"]:
+    for i in range(60):
+        t = rng_details.uniform(0.0, 0.8)
+        cx, cz = river_centerline(t)
+        w = river_width(t) / 2.0
+        cx2, cz2 = river_centerline(t + 0.01)
+        tx, tz = cx2 - cx, cz2 - cz
+        length = math.hypot(tx, tz)
+        nx, nz = -tz/length, tx/length if length > 0 else (0, 1)
+        side = rng_details.choice([-1, 1])
+        fx = cx + side * nx * (w + 0.5 + rng_details.uniform(0, 2.0))
+        fz = cz + side * nz * (w + 0.5 + rng_details.uniform(0, 2.0))
 
-    # Small flower cluster
-    mat = rng_details.choice(["jungle_white", "jungle_yellow", "jungle_pink"])
-    for _ in range(rng_details.randint(3, 6)):
-        disc(mat,
-             fx + rng_details.uniform(-0.15, 0.15),
-             rng_details.uniform(0.1, 0.35),
-             fz + rng_details.uniform(-0.15, 0.15),
-             0.025, 0.02, 6)
+        # Small flower cluster
+        mat = rng_details.choice(["jungle_white", "jungle_yellow", "jungle_pink"])
+        for _ in range(rng_details.randint(3, 6)):
+            disc(mat,
+                 fx + rng_details.uniform(-0.15, 0.15),
+                 rng_details.uniform(0.1, 0.35),
+                 fz + rng_details.uniform(-0.15, 0.15),
+                 0.025, 0.02, 6)
 
 # ------------------------------------------------------------------ Lighting: jungle mood (overridden from STYLE)
 nodes.append({
