@@ -43,8 +43,11 @@ JUNGLE_PALETTE = {
     # River water (water program: deep, shallow, sky reflection, sun glint)
     "river_deep":       "266666", "river_shallow":     "3aa8a8",
     "river_sky":        "a8d8e8", "river_glint":       "ffd878",
-    # River banks
-    "bank_earth":       "5d4e3a", "bank_earth_shade":  "3a2e22",
+    # River banks - natural sloped banks with irregular waterline
+    "bank_mud_sun":     "4a3a2a", "bank_mud_shade":    "2a1e16",  # dark wet mud brown at waterline
+    "bank_moss_sun":    "5a7a4a", "bank_moss_shade":   "3a5a2a",  # mossy green higher up
+    "bank_rock_sun":    "4a5a4a", "bank_rock_shade":   "2a3a2a",  # dark grey-green rock
+    "bank_rock_moss":   "5a7a4a", "bank_rock_moss_shade": "3a5a2a",  # mossy top on rocks
     # Jungle foliage
     "jungle_leaf_sun":  "6a9c3a", "jungle_leaf_shade": "3a5a2a",
     "jungle_leafHi_sun": "8bc34a", "jungle_leafHi_shade": "5a8c3a",
@@ -105,8 +108,11 @@ materials["river_edge"] = {"program": "water", "inputs": {
     "edge": 1.0,
 }}
 
-# River banks
-toon("bank_earth", JUNGLE_PALETTE["bank_earth"], JUNGLE_PALETTE["bank_earth_shade"], 6)
+# River banks - natural sloped banks with two strips (mud at waterline, moss higher up)
+toon("bank_mud", JUNGLE_PALETTE["bank_mud_sun"], JUNGLE_PALETTE["bank_mud_shade"], 6)
+toon("bank_moss", JUNGLE_PALETTE["bank_moss_sun"], JUNGLE_PALETTE["bank_moss_shade"], 5)
+toon("bank_rock", JUNGLE_PALETTE["bank_rock_sun"], JUNGLE_PALETTE["bank_rock_shade"], 6)
+toon("bank_rock_moss", JUNGLE_PALETTE["bank_rock_moss"], JUNGLE_PALETTE["bank_rock_moss_shade"], 5)
 
 # Jungle foliage materials
 toon("jungle_leaf", JUNGLE_PALETTE["jungle_leaf_sun"], JUNGLE_PALETTE["jungle_leaf_shade"], 3)
@@ -162,12 +168,18 @@ prev_left_edge_left = None
 prev_left_edge_right = None
 prev_right_edge_left = None
 prev_right_edge_right = None
-prev_left_bank = None
-prev_right_bank = None
-bank_height = 0.35  # gently raised banks
 
 # Center strip half-width (deep water), edge strips fill to banks
 center_frac = 0.5  # center strip is inner 50% of half-width
+
+# Bank parameters
+bank_rise = 1.5  # height from waterline to ground level (1.2-1.8 units)
+bank_width = 2.0  # horizontal extent of sloped bank
+y_river = 0.02  # just above ground
+
+# Store bank vertices for rock placement
+left_bank_vertices = []  # (waterline_x, waterline_z, top_x, top_z) per segment
+right_bank_vertices = []
 
 for i in range(num_segments + 1):
     t = i / num_segments
@@ -205,15 +217,20 @@ for i in range(num_segments + 1):
     right_edge_right_x = cx + nx * w
     right_edge_right_z = cz + nz * w
 
-    # Bank edges (extended outward)
-    bank_extend = 1.5
-    left_bank_x = cx - nx * (w + bank_extend)
-    left_bank_z = cz - nz * (w + bank_extend)
-    right_bank_x = cx + nx * (w + bank_extend)
-    right_bank_z = cz + nz * (w + bank_extend)
+    # Natural bank waterline with irregular offset (using banks RNG)
+    # Offset waterline in/out by small random amounts so shore wiggles
+    left_offset = rng_banks.uniform(-0.15, 0.15)
+    right_offset = rng_banks.uniform(-0.15, 0.15)
+    left_waterline_x = left_edge_left_x + nx * left_offset
+    left_waterline_z = left_edge_left_z + nz * left_offset
+    right_waterline_x = right_edge_right_x - nx * right_offset
+    right_waterline_z = right_edge_right_z - nz * right_offset
 
-    y_river = 0.02  # just above ground
-    y_bank = bank_height
+    # Bank top (ground level) - extends outward from waterline
+    left_bank_top_x = left_waterline_x - nx * bank_width
+    left_bank_top_z = left_waterline_z - nz * bank_width
+    right_bank_top_x = right_waterline_x + nx * bank_width
+    right_bank_top_z = right_waterline_z + nz * bank_width
 
     if i > 0:
         # Center strip (deep water) - edge = 0.0
@@ -237,53 +254,83 @@ for i in range(num_segments + 1):
               (right_edge_right_x, y_river, right_edge_right_z),
               (right_edge_left_x, y_river, right_edge_left_z)])
 
-        # Left bank quad (raised) - use left_edge_left_* as river edge
-        poly("bank_earth",
-             [(prev_left[0], 0, prev_left[1]),
-              (left_edge_left_x, 0, left_edge_left_z),
-              (left_edge_left_x, y_bank, left_edge_left_z),
-              (prev_left[0], y_bank, prev_left[1])])
-        poly("bank_earth",
-             [(prev_left[0], y_bank, prev_left[1]),
-              (left_edge_left_x, y_bank, left_edge_left_z),
-              (left_bank_x, y_bank, left_bank_z),
-              (prev_left_bank[0], y_bank, prev_left_bank[1])])
-        # Left bank outer slope
-        poly("bank_earth",
-             [(prev_left_bank[0], y_bank, prev_left_bank[1]),
-              (left_bank_x, y_bank, left_bank_z),
-              (left_bank_x, 0, left_bank_z),
-              (prev_left_bank[0], 0, prev_left_bank[1])])
+        # Left bank: two sloped strips - mud at waterline, moss higher up
+        # Lower strip: from waterline (y=0.02) up to ~60% of bank height
+        y_mid = y_river + bank_rise * 0.6
+        # Mud strip
+        poly("bank_mud",
+             [(prev_left_waterline_x, y_river, prev_left_waterline_z),
+              (left_waterline_x, y_river, left_waterline_z),
+              (left_waterline_x, y_mid, left_waterline_z),
+              (prev_left_waterline_x, y_mid, prev_left_waterline_z)])
+        # Upper moss strip
+        poly("bank_moss",
+             [(prev_left_waterline_x, y_mid, prev_left_waterline_z),
+              (left_waterline_x, y_mid, left_waterline_z),
+              (left_bank_top_x, y_river + bank_rise, left_bank_top_z),
+              (prev_left_bank_top_x, y_river + bank_rise, prev_left_bank_top_z)])
 
-        # Right bank quad (raised) - use right_edge_right_* as river edge
-        poly("bank_earth",
-             [(prev_right[0], 0, prev_right[1]),
-              (right_edge_right_x, 0, right_edge_right_z),
-              (right_edge_right_x, y_bank, right_edge_right_z),
-              (prev_right[0], y_bank, prev_right[1])])
-        poly("bank_earth",
-             [(prev_right[0], y_bank, prev_right[1]),
-              (right_edge_right_x, y_bank, right_edge_right_z),
-              (right_bank_x, y_bank, right_bank_z),
-              (prev_right_bank[0], y_bank, prev_right_bank[1])])
-        # Right bank outer slope
-        poly("bank_earth",
-             [(prev_right_bank[0], y_bank, prev_right_bank[1]),
-              (right_bank_x, y_bank, right_bank_z),
-              (right_bank_x, 0, right_bank_z),
-              (prev_right_bank[0], 0, prev_right_bank[1])])
+        # Right bank: two sloped strips
+        poly("bank_mud",
+             [(prev_right_waterline_x, y_river, prev_right_waterline_z),
+              (right_waterline_x, y_river, right_waterline_z),
+              (right_waterline_x, y_mid, right_waterline_z),
+              (prev_right_waterline_x, y_mid, prev_right_waterline_z)])
+        poly("bank_moss",
+             [(prev_right_waterline_x, y_mid, prev_right_waterline_z),
+              (right_waterline_x, y_mid, right_waterline_z),
+              (right_bank_top_x, y_river + bank_rise, right_bank_top_z),
+              (prev_right_bank_top_x, y_river + bank_rise, prev_right_bank_top_z)])
 
+    # Store for next iteration
     prev_center_left = (center_left_x, center_left_z)
     prev_center_right = (center_right_x, center_right_z)
     prev_left_edge_left = (left_edge_left_x, left_edge_left_z)
     prev_left_edge_right = (left_edge_right_x, left_edge_right_z)
     prev_right_edge_left = (right_edge_left_x, right_edge_left_z)
     prev_right_edge_right = (right_edge_right_x, right_edge_right_z)
-    # For banks, use the full river edges
-    prev_left = (left_edge_left_x, left_edge_left_z)
-    prev_right = (right_edge_right_x, right_edge_right_z)
-    prev_left_bank = (left_bank_x, left_bank_z)
-    prev_right_bank = (right_bank_x, right_bank_z)
+    # Store waterline and bank top for bank strips
+    prev_left_waterline_x = left_waterline_x
+    prev_left_waterline_z = left_waterline_z
+    prev_left_bank_top_x = left_bank_top_x
+    prev_left_bank_top_z = left_bank_top_z
+    prev_right_waterline_x = right_waterline_x
+    prev_right_waterline_z = right_waterline_z
+    prev_right_bank_top_x = right_bank_top_x
+    prev_right_bank_top_z = right_bank_top_z
+
+    # Store for rock placement (every 4th segment = ~20 segments for 80)
+    if i % 4 == 0 and i > 0:
+        left_bank_vertices.append((left_waterline_x, left_waterline_z, left_bank_top_x, left_bank_top_z))
+        right_bank_vertices.append((right_waterline_x, right_waterline_z, right_bank_top_x, right_bank_top_z))
+
+# ------------------------------------------------------------------ Low rounded rocks along both shores
+# 12-20 rocks per bank, some half in water, dark grey-green with mossy top
+# Use the stored bank vertices to place rocks along the shore
+for (wx, wz, tx, tz) in left_bank_vertices:
+    # Place 1-2 rocks near this bank vertex
+    for _ in range(rng_banks.randint(1, 2)):
+        # Random position between waterline and bank top
+        u = rng_banks.uniform(-0.3, 1.0)  # -0.3 = slightly in water, 1.0 = at bank top
+        rx = wx + (tx - wx) * u
+        rz = wz + (tz - wz) * u
+        # Height: at waterline if u < 0, otherwise on slope
+        ry = max(0.0, (y_river + bank_rise * 0.6) * u) if u > 0 else y_river - 0.05
+        rock_scale = rng_banks.uniform(0.15, 0.35)
+        # Rock base (dark grey-green)
+        disc("bank_rock", rx, ry, rz, rock_scale, rock_scale * 0.6, 8)
+        # Mossy top (slightly smaller, higher)
+        disc("bank_rock_moss", rx, ry + rock_scale * 0.15, rz, rock_scale * 0.7, rock_scale * 0.4, 6)
+
+for (wx, wz, tx, tz) in right_bank_vertices:
+    for _ in range(rng_banks.randint(1, 2)):
+        u = rng_banks.uniform(-0.3, 1.0)
+        rx = wx + (tx - wx) * u
+        rz = wz + (tz - wz) * u
+        ry = max(0.0, (y_river + bank_rise * 0.6) * u) if u > 0 else y_river - 0.05
+        rock_scale = rng_banks.uniform(0.15, 0.35)
+        disc("bank_rock", rx, ry, rz, rock_scale, rock_scale * 0.6, 8)
+        disc("bank_rock_moss", rx, ry + rock_scale * 0.15, rz, rock_scale * 0.7, rock_scale * 0.4, 6)
 
 # ------------------------------------------------------------------ Jungle trees and foliage along river banks
 # Large jungle trees with buttress roots, vines, dense canopy
