@@ -101,6 +101,39 @@ CAM = np.array([0, 3.0, 15.0])
 # ------------------------------------------------------------------ output pipeline helpers
 import json, os, subprocess, wave
 
+
+def paint_image(src, dst, size=4):
+    """Soft oil-paint pass on one image (OpenCV xphoto, Colab only)."""
+    import cv2
+    img = cv2.imread(src)
+    cv2.imwrite(dst, cv2.xphoto.oilPainting(img, size, 1))
+
+
+def paint_video(src, dst, size=4):
+    """Soft oil-paint pass on every frame of a video, re-encoded with ffmpeg (Colab only)."""
+    import cv2
+    cap = cv2.VideoCapture(src)
+    w, h = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    fps = cap.get(cv2.CAP_PROP_FPS) or 24
+    total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24",
+                           "-s", f"{w}x{h}", "-r", str(fps), "-i", "-", "-c:v", "libx264",
+                           "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", dst], stdin=subprocess.PIPE)
+    i = 0
+    while True:
+        ok, frame = cap.read()
+        if not ok:
+            break
+        ff.stdin.write(cv2.xphoto.oilPainting(frame, size, 1).tobytes())
+        i += 1
+        if i % 24 == 0:
+            print(f"paint {i}/{total}", flush=True)
+    cap.release()
+    ff.stdin.close()
+    ff.wait()
+    print("PAINT DONE", flush=True)
+
+
 def write_scene(OUT, GEO, programs, materials, buffers, geometry, nodes, tracks, DUR, FPS, render_resolution):
     """Write the scene JSON and geometry buffers to disk."""
     # Write geometry buffers
@@ -125,19 +158,26 @@ def write_scene(OUT, GEO, programs, materials, buffers, geometry, nodes, tracks,
     print("scene written", flush=True)
 
 
-def render_scene(VORK, OUT, profile="std/final", resolution=None, at=None, out_file=None):
+def render_scene(VORK, OUT, profile="std/final", resolution=None, at=None, out_file=None, paint=0):
     """Run vork render. Returns the output video path."""
     scene_json = os.path.join(OUT, "ghibli.json")
     if at:  # STILL quick-render branch
         out = out_file or "/content/still.png"
         subprocess.run([VORK, "render", scene_json, "--profile", profile, "--at", at,
                         "--set", f"resolution={resolution}", "--out", out], check=True)
+        if paint:
+            paint_image(out, out, paint)
         print("STILL DONE", flush=True)
         raise SystemExit(0)
 
     # Full render
     out = out_file or os.path.join(OUT, "ghibli_silent.mp4")
-    subprocess.run([VORK, "render", scene_json, "--profile", profile, "--out", out], check=True)
+    if paint:
+        raw = os.path.join(OUT, "ghibli_raw.mp4")
+        subprocess.run([VORK, "render", scene_json, "--profile", profile, "--out", raw], check=True)
+        paint_video(raw, out, paint)
+    else:
+        subprocess.run([VORK, "render", scene_json, "--profile", profile, "--out", out], check=True)
     return out
 
 
