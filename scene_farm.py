@@ -54,7 +54,7 @@ FARM_PALETTE = {
     "pine_far_sun": "4d7656", "pine_far_shade": "2c4a3a", "tree_mid_sun": "6e9e52", "tree_mid_shade": "355a3c",
     # flat (unlit) far layers: nearer = greener and darker, farther = bluer and paler
     "hill_mid": "5f9264", "hill_right": "6a9a6a", "mtn_near": "6f9c96", "mtn_far": "8fb3b8",
-    "mtn_farthest": "aec8cc", "mist": "e3ebe4", "mist_far": "eef1ea",
+    "mtn_farthest": "aec8cc", "mist": "bcd3cf", "mist_low": "d6e4df", "mist_far": "c9dcdb", "mist_far_low": "dde8e5",
 }
 P = FARM_PALETTE
 FARM_STYLE = {
@@ -62,7 +62,7 @@ FARM_STYLE = {
     "sun_energy": 5.0,
     "sky_energy": 1.0,
 }
-NO_SHADOW = ("hill_mid", "hill_right", "mtn_near", "mtn_far", "mtn_farthest", "mist", "mist_far",
+NO_SHADOW = ("hill_mid", "hill_right", "mtn_near", "mtn_far", "mtn_farthest", "mist", "mist_low", "mist_far", "mist_far_low",
              "grass_a", "grass_b")
 
 # ------------------------------------------------------------------ camera
@@ -100,7 +100,7 @@ for n, a in [("grass_a", 0.05), ("grass_b", 0.05), ("banana", 0.012), ("banana_d
     materials[n]["inputs"]["sway"] = a
 for n in ("banana", "banana_dark", "pine", "tree_mid", "terrace", "grass_b"):
     materials[n]["inputs"]["hi"] = 1.0
-for n in ("hill_mid", "hill_right", "mtn_near", "mtn_far", "mtn_farthest", "mist", "mist_far"):
+for n in ("hill_mid", "hill_right", "mtn_near", "mtn_far", "mtn_farthest", "mist", "mist_low", "mist_far", "mist_far_low"):
     flat(n, P[n])
 
 # ------------------------------------------------------------------ helpers
@@ -140,40 +140,51 @@ for _ in range(7):   # worn darker patches in the dirt
     px, pz = YARD_C[0] + rng_yard.uniform(-4, 4), YARD_C[1] + rng_yard.uniform(-2.5, 2.5)
     fan("dirt_edge", px, 0.008, pz, blob(px, pz, rng_yard.uniform(0.3, 0.8), rng_yard.uniform(0.15, 0.4), 10, 0.2, rng_yard))
 
-# ------------------------------------------------------------------ rice terraces (left, climbing away behind the yard)
+# ------------------------------------------------------------------ rice terraces: rings around a hill on the left
+# Each step is a ring (contour) around the hill centre; rings shrink and rise, so the paddies curve
+# around the hill like real Cordillera terraces instead of straight stairs.
 N_T = 10
-
-
-def terr_z(k, x):
-    return -9.5 - 1.45 * k - 0.04 * (x + 6.0) ** 2 + 0.25 * math.sin(x * 0.6 + k)
+HILL_C = (-11.0, -22.0)
 
 
 def terr_y(k):
-    return 0.05 + 0.21 * k
+    return 0.3 * (k + 1)
 
 
-def terr_x(k):
-    return -17.0 + 0.5 * k, 0.5 - 0.45 * k
+def terr_r(k, th):
+    """Wobbly contour radius (x, z) for step k at angle th; wobble shared between steps so rings stay parallel."""
+    wob = 1.0 + 0.07 * math.sin(3 * th + 0.5 + 0.15 * k) + 0.04 * math.sin(7 * th + 1.3 + 0.3 * k)
+    return (11.0 - 0.95 * k) * wob, (12.0 - 1.0 * k) * wob
+
+
+def terr_pt(k, th):
+    rx, rz = terr_r(k, th)
+    return HILL_C[0] + rx * math.cos(th), HILL_C[1] + rz * math.sin(th)
 
 
 if FEATURES["terraces"]:
+    ths = np.linspace(0, math.tau, 73)
     for k in range(N_T):
-        x0, x1 = terr_x(k)
-        xs = np.linspace(x0, x1, 30)
-        y, y_prev = terr_y(k), (terr_y(k - 1) if k else -0.05)
-        for a, b in zip(xs, xs[1:]):
-            za, zb = terr_z(k, a), terr_z(k, b)
-            za2, zb2 = terr_z(k + 1, a), terr_z(k + 1, b)
-            poly("riser", [(a, y_prev, za), (b, y_prev, zb), (b, y, zb), (a, y, za)])          # wall facing us
-            poly("terrace", [(a, y, za), (b, y, zb), (b, y, zb2), (a, y, za2)])                # flat paddy
-            poly("terrace_lip", [(a, y + 0.003, za), (b, y + 0.003, zb),
-                                 (b, y + 0.003, zb - 0.18), (a, y + 0.003, za - 0.18)])        # bright bund edge
-        for xe in (x0, x1):   # close both ends down to the ground
-            poly("riser", [(xe, 0.0, terr_z(k, xe)), (xe, 0.0, terr_z(k + 1, xe)),
-                           (xe, y, terr_z(k + 1, xe)), (xe, y, terr_z(k, xe))])
-        if FEATURES["mid_trees"]:   # bushes hide the right-hand ends
-            ze = (terr_z(k, x1) + terr_z(k + 1, x1)) / 2
-            clump(x1 + 0.3, y + 0.5, ze, 0.7, 60, 0.16, "tree_mid", rng=rng_terr)
+        y, y_prev = terr_y(k), (terr_y(k - 1) if k else 0.0)
+        for a, b in zip(ths, ths[1:]):
+            (xa, za), (xb, zb) = terr_pt(k, a), terr_pt(k, b)
+            (xa2, za2), (xb2, zb2) = terr_pt(k + 1, a), terr_pt(k + 1, b)
+            poly("riser", [(xa, y_prev, za), (xb, y_prev, zb), (xb, y, zb), (xa, y, za)])     # wall
+            poly("terrace", [(xa, y, za), (xb, y, zb), (xb2, y, zb2), (xa2, y, za2)])         # paddy
+            # bright bund along the outer edge (a fifth of the way in)
+            xa3, za3 = xa + (xa2 - xa) * 0.2, za + (za2 - za) * 0.2
+            xb3, zb3 = xb + (xb2 - xb) * 0.2, zb + (zb2 - zb) * 0.2
+            poly("terrace_lip", [(xa, y + 0.003, za), (xb, y + 0.003, zb),
+                                 (xb3, y + 0.003, zb3), (xa3, y + 0.003, za3)])
+    # flat hill top above the last step
+    top = [terr_pt(N_T, th) for th in ths[:-1]]
+    fan("terrace", HILL_C[0], terr_y(N_T - 1), HILL_C[1], top)
+    if FEATURES["mid_trees"]:   # a few bushes on the paddy edges at the right flank
+        for _ in range(6):
+            k = rng_terr.randrange(N_T)
+            th = rng_terr.uniform(-0.5, 0.6)
+            bx, bz = terr_pt(k, th)
+            clump(bx, terr_y(k) + 0.4, bz, 0.5, 50, 0.14, "tree_mid", rng=rng_terr)
 
 # ------------------------------------------------------------------ far layers: hills, mist, mountains (flat, no shading)
 if FEATURES["mountains"]:
@@ -184,12 +195,14 @@ if FEATURES["mountains"]:
           + 0.6 * math.sin(x * 0.4))
 if FEATURES["mist"]:
     ridge("mist_far", -95.0, -120, 130, -2.0, lambda x: 6.5 + 0.8 * math.sin(x * 0.07) + 0.4 * math.sin(x * 0.23))
+    ridge("mist_far_low", -94.0, -120, 130, -2.0, lambda x: 4.8 + 0.6 * math.sin(x * 0.09 + 1.0))
 if FEATURES["mountains"]:
     ridge("mtn_near", -70.0, -90, 95, -2.0,
           lambda x: 3.0 + 13.0 * math.exp(-((x - 6.5) / 20) ** 2) + 5.0 * math.exp(-((x + 35) / 16) ** 2)
           + 0.5 * math.sin(x * 0.5) + 0.3 * math.sin(x * 1.3))
 if FEATURES["mist"]:
     ridge("mist", -52.0, -90, 95, -2.0, lambda x: 3.2 + 0.7 * math.sin(x * 0.09) + 0.4 * math.sin(x * 0.31))
+    ridge("mist_low", -51.0, -90, 95, -2.0, lambda x: 2.0 + 0.5 * math.sin(x * 0.12 + 2.0))
 if FEATURES["hills"]:
     ridge("hill_mid", -34.0, -50, 3, -1.0,
           lambda x: 1.0 + 6.0 / (1.0 + math.exp((x + 9.0) / 4.5)) + 0.35 * math.sin(x * 0.8))
@@ -216,39 +229,47 @@ def small_pine(x, z, base_y, h, rng):
 
 
 def banana(x, z, h, rng, n_leaves=8):
-    """Banana plant: stem plus long arching leaves, painted flat toward the camera."""
-    limb([(x, 0.0, 0.11), (x + 0.02, h * 0.5, 0.09), (x, h, 0.07)], z, "banana_stem")
+    """Banana plant: thick stem, long narrow leaves that rise and arch over; older leaves hang, edges torn."""
+    limb([(x, 0.0, 0.15), (x + 0.02, h * 0.5, 0.12), (x, h, 0.09)], z, "banana_stem")
     for i in range(n_leaves):
         side = -1 if i % 2 else 1
-        old = rng.random() < 0.35
-        elev = math.radians(rng.uniform(5, 30) if old else rng.uniform(30, 80))
+        old = rng.random() < 0.3
+        elev = math.radians(rng.uniform(-15, 15) if old else rng.uniform(45, 80))
         dx, dy = side * math.cos(elev), math.sin(elev)
-        L = rng.uniform(1.2, 1.8) * h / 2.4
-        W = 0.2 * L
-        droop = (0.55 if old else 0.25) * L
-        zl = z + rng.uniform(-0.15, 0.15)
-        mid = [(x + dx * L * t, h + dy * L * t - droop * t * t) for t in np.linspace(0, 1, 9)]
+        L = rng.uniform(1.5, 2.1) * h / 2.4
+        W = 0.15 * L
+        droop = (0.6 if old else 0.45) * L
+        zl = z + rng.uniform(-0.2, 0.2)
+        n = 12
+        mid = [(x + dx * L * t, h + dy * L * t - droop * t * t) for t in np.linspace(0, 1, n + 1)]
         left, right = [], []
         for k, (mx, my) in enumerate(mid):
-            nx_, ny_ = (mid[min(k + 1, 8)][0] - mid[max(k - 1, 0)][0]), (mid[min(k + 1, 8)][1] - mid[max(k - 1, 0)][1])
-            ln = math.hypot(nx_, ny_) + 1e-9
-            px, py = -ny_ / ln, nx_ / ln
-            t = k / 8
-            w = 0.0 if t < 0.12 else W * math.sin(math.pi * min(1.0, (t - 0.12) / 0.88)) ** 0.6
+            tx_ = mid[min(k + 1, n)][0] - mid[max(k - 1, 0)][0]
+            ty_ = mid[min(k + 1, n)][1] - mid[max(k - 1, 0)][1]
+            ln = math.hypot(tx_, ty_) + 1e-9
+            px, py = -ty_ / ln, tx_ / ln
+            t = k / n
+            # stalk, then nearly straight sides, rounded tip
+            w = W * min(1.0, max(0.0, (t - 0.12) / 0.12)) * (1.0 - 0.75 * max(0.0, (t - 0.85) / 0.15))
             left.append((mx + px * w, my + py * w))
             right.append((mx - px * w, my - py * w))
         mat = "banana_dark" if old else "banana"
-        for k in range(8):
-            poly(mat, [(left[k][0], left[k][1], zl), (right[k][0], right[k][1], zl),
-                       (right[k + 1][0], right[k + 1][1], zl), (left[k + 1][0], left[k + 1][1], zl)])
+        for k in range(n):
+            for edge in (left, right):
+                if k > 3 and rng.random() < 0.18:   # torn strip: skip this half-panel
+                    continue
+                poly(mat, [(mid[k][0], mid[k][1], zl), (edge[k][0], edge[k][1], zl),
+                           (edge[k + 1][0], edge[k + 1][1], zl), (mid[k + 1][0], mid[k + 1][1], zl)])
 
 
 if FEATURES["pines"]:
     pine(-2.9, 1.6, 11.0, 0.16, rng_trees)
     pine(-3.6, -1.2, 10.0, 0.13, rng_trees)
-    for _ in range(9):   # small pines on the hill above the terraces
-        sx = rng_trees.uniform(-14, -3)
-        small_pine(sx, rng_trees.uniform(-29, -25), terr_y(N_T - 1), rng_trees.uniform(1.6, 2.6), rng_trees)
+    for _ in range(7):   # small pines on the terrace hill top
+        small_pine(HILL_C[0] + rng_trees.uniform(-1.8, 1.8), HILL_C[1] + rng_trees.uniform(-1.5, 1.0),
+                   terr_y(N_T - 1), rng_trees.uniform(1.4, 2.4), rng_trees)
+    for _ in range(8):   # and on the green hill behind
+        small_pine(rng_trees.uniform(-30, -8), rng_trees.uniform(-33.5, -32.5), 1.0, rng_trees.uniform(1.8, 2.8), rng_trees)
     for _ in range(6):   # and a few on the right ridge
         small_pine(rng_trees.uniform(6, 20), rng_trees.uniform(-26, -22), 0.8, rng_trees.uniform(1.5, 2.4), rng_trees)
 
