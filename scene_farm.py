@@ -78,7 +78,8 @@ FARM_STYLE = {
     "sky_energy": 1.0,
 }
 NO_SHADOW = ("hill_mid", "hill_right", "mtn_near", "mtn_far", "mtn_farthest", "mist", "mist_low", "mist_far", "mist_far_low",
-             "grass_a", "grass_b")
+             "grass_a", "grass_b",
+             "banana", "banana_dark", "pine")   # leaf shadows would put the farmer in shade
 
 # ------------------------------------------------------------------ camera
 # Eye level, about 7 m from where the farmer will stand (0.3, 0, 0); a touch of downward tilt
@@ -628,6 +629,44 @@ if FEATURES["farmer"]:
     seg("f_arm_skin", (-0.1, -0.24), (-0.27, -0.33), 0.04, 0.035, 0.03)
     disc("f_arm_skin", -0.3, -0.345, 0.032, 0.045, 0.035, 8)  # open hand
 
+# ------------------------------------------------------------------ the throw: arm swing + flying corn
+# Arm angle (degrees, around the shoulder; + swings the hand toward the bilao, - flings it out left).
+ARM_KEYS = [(0.0, 65), (1.2, 65), (1.6, 40), (2.0, -45), (2.3, -50), (3.0, 0), (4.6, 0),
+            (5.2, 65), (5.8, 65), (6.2, 40), (6.6, -45), (6.9, -50), (7.6, 0), (10.0, 0)]
+RELEASES = [1.95, 6.55]            # corn leaves the hand as the arm swings past
+HAND = (-0.3, -0.345)              # hand position relative to the shoulder in the built pose
+
+
+def keyed(keys, t):
+    for (t0, a0), (t1, a1) in zip(keys, keys[1:]):
+        if t0 <= t <= t1:
+            u = (t - t0) / (t1 - t0)
+            u = u * u * (3 - 2 * u)
+            return a0 + (a1 - a0) * u
+    return keys[-1][1]
+
+
+def hand_world(t):
+    a = math.radians(keyed(ARM_KEYS, t))
+    hx, hy = HAND[0] * math.cos(a) - HAND[1] * math.sin(a), HAND[0] * math.sin(a) + HAND[1] * math.cos(a)
+    return np.array([FARMER[0] + SHOULDER[0] + hx, FARMER[1] + SHOULDER[1] + hy, FARMER[2] + 0.05])
+
+
+CORN = []                          # (node material, release time, start, target, flight time, arc height)
+if FEATURES["farmer"]:
+    rng_corn = random.Random(407)
+    for j, tr in enumerate(RELEASES):
+        p0 = hand_world(tr)
+        for k in range(6):
+            name = "corn%d" % (j * 6 + k)
+            toon(name, P["corn_sun"], P["corn_shade"], 12)
+            for _ in range(9):     # a loose handful around the node origin
+                gx, gz = rng_corn.uniform(-0.18, 0.18), rng_corn.uniform(-0.12, 0.12)
+                disc(name, gx, 0.012, gz, 0.014, 0.014, 6)
+            target = np.array([rng_corn.uniform(-2.0, -0.3), 0.0, rng_corn.uniform(-1.0, 1.0)])
+            CORN.append((name, tr, p0, target, rng_corn.uniform(0.5, 0.75), rng_corn.uniform(0.3, 0.55)))
+    NO_SHADOW = NO_SHADOW + tuple(c[0] for c in CORN)
+
 # ------------------------------------------------------------------ lights and camera
 nodes.append({"name": "sun", "type": "light", "shape": "sun", "translation": FARM_STYLE["sun_translation"],
               "target": [0, 0, 0], "energy": FARM_STYLE["sun_energy"], "angle": 0.01})
@@ -655,6 +694,32 @@ def push(t):
 
 track("cam", "translation", lambda t: (CAM + _F * push(t)).tolist())
 track("cam", "target", lambda t: (TARGET + _F * push(t)).tolist())
+
+if FEATURES["farmer"]:
+    def arm_rot(t):
+        a = math.radians(keyed(ARM_KEYS, t))
+        return (0.0, 0.0, math.sin(a / 2), math.cos(a / 2))
+    for _n in ARM_NODES:
+        track("m_" + _n, "rotation", arm_rot)
+
+    def corn_track(tr, p0, p1, dur, arc):
+        def pos(t):
+            if t < tr:
+                return p0
+            u = min(1.0, (t - tr) / dur)
+            return p0 + (p1 - p0) * u + np.array([0.0, arc * 4 * u * (1 - u), 0.0])
+
+        def scl(t):
+            if t < tr:
+                return (0.001, 0.001, 0.001)          # hidden in the hand until the throw
+            u = min(1.0, (t - tr) / dur)
+            k = 0.35 + 0.65 * u                        # the handful spreads out as it flies
+            return (k, k, k)
+        return pos, scl
+    for name, tr, p0, p1, dur, arc in CORN:
+        _pos, _scl = corn_track(tr, p0, p1, dur, arc)
+        track("m_" + name, "translation", _pos)
+        track("m_" + name, "scale", _scl)
 
 # ------------------------------------------------------------------ write scene
 write_scene(OUT, GEO, programs, materials, buffers, geometry, nodes, tracks, DUR, FPS, [1280, 720])
