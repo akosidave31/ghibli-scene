@@ -40,8 +40,9 @@ JUNGLE_PALETTE = {
     "ground_path":      "5d8a3e", "ground_shade":      "3a6b30",  # path same as ground to hide it
     "ground_near":      "2d5a2a",
     "ground_band_sun":  "7ab84a", "ground_band_shade": "3f6b35",
-    # River water (flat teal-green for now; water shader comes later)
-    "river_water":      "3a8f8f", "river_water_deep":  "2a6f6f",
+    # River water (water program: deep, shallow, sky reflection, sun glint)
+    "river_deep":       "266666", "river_shallow":     "3aa8a8",
+    "river_sky":        "a8d8e8", "river_glint":       "ffd878",
     # River banks
     "bank_earth":       "5d4e3a", "bank_earth_shade":  "3a2e22",
     # Jungle foliage
@@ -85,9 +86,14 @@ materials["ground"] = {"program": "ground", "inputs": {
     "band_sun": C(JUNGLE_PALETTE["ground_band_sun"]), "band_shade": C(JUNGLE_PALETTE["ground_band_shade"]),
 }}
 
-# River water (flat teal-green for now)
-flat("river_water", JUNGLE_PALETTE["river_water"])
-flat("river_water_deep", JUNGLE_PALETTE["river_water_deep"])
+# River water (water program: deep center, shallow edges, sky reflection, sun glint)
+from style import C as _C
+materials["river_water"] = {"program": "water", "inputs": {
+    "deep": _C(JUNGLE_PALETTE["river_deep"]),
+    "shallow": _C(JUNGLE_PALETTE["river_shallow"]),
+    "sky": _C(JUNGLE_PALETTE["river_sky"]),
+    "glint": _C(JUNGLE_PALETTE["river_glint"]),
+}}
 
 # River banks
 toon("bank_earth", JUNGLE_PALETTE["bank_earth"], JUNGLE_PALETTE["bank_earth_shade"], 6)
@@ -121,7 +127,8 @@ nodes.append({"name": "ground", "type": "mesh", "geometry": "ground", "materials
 # ------------------------------------------------------------------ River: winding curve from near camera curving away into distance
 # River path: starts near camera (z ~ 2) on left, curves right and away (negative z)
 # Width: 2.5 to 3.5 units
-# We'll build the river as a series of connected quads following a spline
+# We'll build the river as THREE smooth strips per segment: center (deep), left edge (shallow), right edge (shallow)
+# The water shader uses rest_position.x as distance from center (0 at center, ~1 at edges)
 
 def river_centerline(t):
     """River centerline parameterized by t in [0, 1].
@@ -138,11 +145,19 @@ def river_width(t):
 
 # Build river surface and banks as polygon strips
 num_segments = 80
-prev_left = None
-prev_right = None
+# River: three strips - center (deep), left edge (shallow), right edge (shallow)
+prev_center_left = None
+prev_center_right = None
+prev_left_edge_left = None
+prev_left_edge_right = None
+prev_right_edge_left = None
+prev_right_edge_right = None
 prev_left_bank = None
 prev_right_bank = None
 bank_height = 0.35  # gently raised banks
+
+# Center strip half-width (deep water), edge strips fill to banks
+center_frac = 0.5  # center strip is inner 50% of half-width
 
 for i in range(num_segments + 1):
     t = i / num_segments
@@ -162,11 +177,23 @@ for i in range(num_segments + 1):
     # Normal (perpendicular): (-tz, tx) points to left of flow
     nx, nz = -tz, tx
 
-    # River edges
-    left_x = cx - nx * w
-    left_z = cz - nz * w
-    right_x = cx + nx * w
-    right_z = cz + nz * w
+    # River strip edges (three strips: left edge, center, right edge)
+    # Center strip: inner 50% of half-width
+    cw = w * center_frac
+    center_left_x = cx - nx * cw
+    center_left_z = cz - nz * cw
+    center_right_x = cx + nx * cw
+    center_right_z = cz + nz * cw
+    # Left edge strip: from center edge to left bank
+    left_edge_left_x = cx - nx * w
+    left_edge_left_z = cz - nz * w
+    left_edge_right_x = center_left_x
+    left_edge_right_z = center_left_z
+    # Right edge strip: from center edge to right bank
+    right_edge_left_x = center_right_x
+    right_edge_left_z = center_right_z
+    right_edge_right_x = cx + nx * w
+    right_edge_right_z = cz + nz * w
 
     # Bank edges (extended outward)
     bank_extend = 1.5
@@ -179,12 +206,26 @@ for i in range(num_segments + 1):
     y_bank = bank_height
 
     if i > 0:
-        # River surface quad
-        poly(rng_river.choice(["river_water", "river_water", "river_water_deep"]),
-             [(prev_left[0], y_river, prev_left[1]),
-              (prev_right[0], y_river, prev_right[1]),
-              (right_x, y_river, right_z),
-              (left_x, y_river, left_z)])
+        # Center strip (deep water) - rest_position.x will be small (near 0)
+        poly("river_water",
+             [(prev_center_left[0], y_river, prev_center_left[1]),
+              (prev_center_right[0], y_river, prev_center_right[1]),
+              (center_right_x, y_river, center_right_z),
+              (center_left_x, y_river, center_left_z)])
+
+        # Left edge strip (shallow water) - rest_position.x will be negative (left of center)
+        poly("river_water",
+             [(prev_left_edge_left[0], y_river, prev_left_edge_left[1]),
+              (prev_left_edge_right[0], y_river, prev_left_edge_right[1]),
+              (left_edge_right_x, y_river, left_edge_right_z),
+              (left_edge_left_x, y_river, left_edge_left_z)])
+
+        # Right edge strip (shallow water) - rest_position.x will be positive (right of center)
+        poly("river_water",
+             [(prev_right_edge_left[0], y_river, prev_right_edge_left[1]),
+              (prev_right_edge_right[0], y_river, prev_right_edge_right[1]),
+              (right_edge_right_x, y_river, right_edge_right_z),
+              (right_edge_left_x, y_river, right_edge_left_z)])
 
         # Left bank quad (raised)
         poly("bank_earth",
@@ -222,8 +263,15 @@ for i in range(num_segments + 1):
               (right_bank_x, 0, right_bank_z),
               (prev_right_bank[0], 0, prev_right_bank[1])])
 
-    prev_left = (left_x, left_z)
-    prev_right = (right_x, right_z)
+    prev_center_left = (center_left_x, center_left_z)
+    prev_center_right = (center_right_x, center_right_z)
+    prev_left_edge_left = (left_edge_left_x, left_edge_left_z)
+    prev_left_edge_right = (left_edge_right_x, left_edge_right_z)
+    prev_right_edge_left = (right_edge_left_x, right_edge_left_z)
+    prev_right_edge_right = (right_edge_right_x, right_edge_right_z)
+    # For banks, use the full river edges
+    prev_left = (left_edge_left_x, left_edge_left_z)
+    prev_right = (right_edge_right_x, right_edge_right_z)
     prev_left_bank = (left_bank_x, left_bank_z)
     prev_right_bank = (right_bank_x, right_bank_z)
 

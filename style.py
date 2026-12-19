@@ -230,6 +230,45 @@ Closure surface(ShadingContext ctx, Inputs inputs){
 float3 environment(EnvironmentContext ctx, Inputs inputs){ return inputs.col; }
 """
 
+WATER = """
+struct Inputs { float3 deep=float3(0.15,0.4,0.4); float3 shallow=float3(0.25,0.55,0.55);
+  float3 sky=float3(0.55,0.78,0.88); float3 glint=float3(1.0,0.85,0.5); };
+Closure surface(ShadingContext ctx, Inputs inputs){
+  Closure c={}; c.specular_weight=0.0; return c;
+}
+Closure lit(ShadingContext ctx, Inputs inputs, Lighting light){
+  // Expect river geometry to have a 'd_center' attribute (0 at center, 1 at edges)
+  // Passed via vertex buffer or computed from position.x relative to river center
+  float d = 0.0;
+  // We encode distance from center in a custom attribute; fallback to world x position relative to river
+  // For now use POSITION.x as proxy (river flows roughly along -z)
+  float3 p = ctx.POSITION;
+  // Soft elongated ripple streaks along flow direction (z axis)
+  float ripple = fbm(float2(p.x*0.8 - ctx.time*0.3, p.z*0.08 + ctx.time*0.12));
+  // Distance from river center: estimate from width (~1.25 to 1.75 half-width)
+  // We build river as center + edges so d comes from which strip we're on
+  // Use rest_position.x as distance proxy (center strip has small |x|, edge strips have large |x|)
+  float d_center = abs(ctx.rest_position.x) / 1.75; // 0 at center, ~1 at edges
+  d = saturate(d_center);
+  // Base colour: deep in center, shallow toward edges
+  float3 base = lerp(inputs.deep, inputs.shallow, smoothstep(0.3, 0.8, d));
+  // Ripple modulation: slight colour shift along streaks
+  base += (ripple - 0.5) * 0.04;
+  // Sky reflection: grows at glancing angles (low view dot normal)
+  float view_dot_n = abs(dot(ctx.NORMAL, ctx.incoming));
+  float fresnel = pow(1.0 - view_dot_n, 3.0);
+  float3 refl = lerp(base, inputs.sky, fresnel * 0.6);
+  // Sun glints: small bright specks at high fresnel, driven by noise
+  float glint_noise = fbm(float2(p.x*12.0 + ctx.time*0.7, p.z*2.0 - ctx.time*0.5));
+  float glint = smoothstep(0.96, 1.0, fresnel + (glint_noise - 0.5) * 0.08);
+  float3 col = lerp(refl, inputs.glint, glint * 0.5);
+  // Shadow tint from environment
+  float shadow = 1.0 - dot(light.direct, float3(0.2126,0.7152,0.0722));
+  col = lerp(col, @SHADOW_TINT@, shadow * @SHADOW_TINT_AMOUNT@);
+  return unlit(col);
+}
+"""
+
 
 # Placeholder replacements after all shaders are defined
 TOON = TOON.replace("@SHADOW_TINT@", STYLE["shadow_tint"]).replace("@SHADOW_TINT_AMOUNT@", STYLE["shadow_tint_amount"])
@@ -238,6 +277,7 @@ TOON = TOON.replace("@RIM_COLOR@", STYLE["rim_color"]).replace("@RIM_AMOUNT@", S
 TOON = TOON.replace("@DAB_AMOUNT@", STYLE["dab_amount"])
 
 GROUND = GROUND.replace("@SHADOW_TINT@", STYLE["shadow_tint"]).replace("@SHADOW_TINT_AMOUNT@", STYLE["shadow_tint_amount"])
+WATER = WATER.replace("@SHADOW_TINT@", STYLE["shadow_tint"]).replace("@SHADOW_TINT_AMOUNT@", STYLE["shadow_tint_amount"])
 
 PROGRAMS = {k: {"source": COMMON+v} for k, v in
-            {"sky": SKY, "toon": TOON, "ground": GROUND, "flat": FLAT, "flat_pure": FLAT_PURE}.items()}
+            {"sky": SKY, "toon": TOON, "ground": GROUND, "flat": FLAT, "flat_pure": FLAT_PURE, "water": WATER}.items()}
