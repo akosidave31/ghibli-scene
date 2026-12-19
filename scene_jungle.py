@@ -66,11 +66,11 @@ JUNGLE_STYLE = {
     "sun_energy": 3.5,                 # lower energy
 }
 
-# ------------------------------------------------------------------ Camera: low on left bank, looking along river curve
-# CAM at (-12, 1.2, 4): on left bank, 1.2 high, >2 units from any object (nearest left bank ~3.8 units at t=0)
-# TARGET at river center t=0.15: water fills lower-middle, curves away into distance
-CAM = np.array([-12.0, 1.2, 4.0])
-TARGET = np.array([-6.16, 0.5, -3.67])
+# ------------------------------------------------------------------ Camera: low near water on left bank, looking upstream
+# CAM at (-6.5, 0.6, 4.0): on left bank, 0.6 high, ~1.5 units from river at t=0
+# TARGET at river center t=0.12 (upstream): river enters bottom centre-right, narrows to vanishing point left of centre
+CAM = np.array([-6.5, 0.6, 4.0])
+TARGET = np.array([-4.8, 0.5, -2.0])
 
 # Build programs from PROGRAMS (a copy, so we can override without changing style.py)
 programs = dict(PROGRAMS)
@@ -149,10 +149,11 @@ nodes.append({"name": "ground", "type": "mesh", "geometry": "ground", "materials
 def river_centerline(t):
     """River centerline parameterized by t in [0, 1].
     Returns (x, z) for the center of the river at parameter t.
-    t=0 near camera, t=1 far distance."""
-    # Start on left bank near camera, curve rightward and away
-    x = -6.0 + 8.0 * t - 3.0 * math.sin(t * math.pi)  # curves from -6 to +2, with sine wobble
-    z = 2.0 - 28.0 * t - 4.0 * math.sin(t * 2.5)       # goes from +2 to -26, with wobble
+    t=0 near camera (downstream), t=1 far distance (upstream/source)."""
+    # River enters frame at bottom centre-right (x ~ -4), curves LEFTWARD upstream
+    # to vanishing point just left of centre (x ~ -8) at far distance.
+    x = -4.0 - 4.0 * t + 2.0 * math.sin(t * math.pi)  # curves from -4 to -8, with sine wobble
+    z = 2.0 - 30.0 * t - 3.0 * math.sin(t * 2.0)       # goes from +2 to -28, with wobble
     return x, z
 
 def river_width(t):
@@ -336,7 +337,7 @@ for (wx, wz, tx, tz) in right_bank_vertices:
 # Large jungle trees with buttress roots, vines, dense canopy
 # Place trees along both banks
 
-def place_jungle_tree(cx, cz, scale=1.0, rng=None):
+def place_jungle_tree(cx, cz, scale=1.0, rng=None, trunk_scale=1.0):
     """Place a large jungle tree at (cx, cz) with given scale."""
     rng = rng or random
     # Buttress roots at base - use poly directly for 3D roots
@@ -347,15 +348,13 @@ def place_jungle_tree(cx, cz, scale=1.0, rng=None):
                               (rx + 0.15*scale, 0.5, rz + 0.15*scale), (rx - 0.15*scale, 0.5, rz - 0.15*scale)])
 
     # Main trunk - slight lean, using limb (which works in XY at constant z)
-    # We'll build trunk segments at different z depths
     lean_x = rng.uniform(-0.3, 0.3) * scale
     lean_z = rng.uniform(-0.3, 0.3) * scale
-    # Trunk base at z=cz, top at z=cz (vertical trunk at fixed z for limb)
     trunk_pts = [
-        (cx, 0, 0.4*scale),
-        (cx + lean_x*0.2, 2.0*scale, 0.25*scale),
-        (cx + lean_x*0.5, 4.5*scale, 0.15*scale),
-        (cx + lean_x, 7.0*scale, 0.08*scale),
+        (cx, 0, 0.4*scale*trunk_scale),
+        (cx + lean_x*0.2, 2.0*scale, 0.25*scale*trunk_scale),
+        (cx + lean_x*0.5, 4.5*scale, 0.15*scale*trunk_scale),
+        (cx + lean_x, 7.0*scale, 0.08*scale*trunk_scale),
     ]
     limb(trunk_pts, cz, "jungle_bark")
 
@@ -377,7 +376,6 @@ def place_jungle_tree(cx, cz, scale=1.0, rng=None):
             vz = cz + rng.uniform(-canopy_radius*0.9, canopy_radius*0.9)
             vy_start = canopy_base_y + rng.uniform(-1.0, 1.5)*scale
             vine_len = rng.uniform(3.0, 6.0)*scale
-            # Build vine as a series of connected quads in 3D
             vx1 = vx + rng.uniform(-0.2, 0.2)*scale
             vz1 = vz + rng.uniform(-0.2, 0.2)*scale
             vy1 = vy_start - vine_len*0.5
@@ -392,48 +390,94 @@ def place_jungle_tree(cx, cz, scale=1.0, rng=None):
 
 # Place trees along river banks (left and right) - set back at least 1.5 units from water
 if FEATURES["trees"]:
-    # Left bank trees (camera side)
-    for i in range(12):
-        t = 0.05 + i * 0.075
-        cx, cz = river_centerline(t)
-        w = river_width(t) / 2.0
-        # Perpendicular to river
-        cx2, cz2 = river_centerline(t + 0.01)
-        tx, tz = cx2 - cx, cz2 - cz
-        length = math.hypot(tx, tz)
-        nx, nz = -tz/length, tx/length if length > 0 else (0, 1)
-        # Place on left bank (outside river), at least 1.5 units from water
-        tree_x = cx - nx * (w + 2.0 + rng_trees.uniform(0, 3.0))
-        tree_z = cz - nz * (w + 2.0 + rng_trees.uniform(0, 3.0))
-        place_jungle_tree(tree_x, tree_z, rng_trees.uniform(0.7, 1.3), rng=rng_trees)
+    # ===== ONE HUGE TRUNK: fills left third of frame, 3 units ahead of camera along view =====
+    # Camera at (-6.5, 0.6, 4.0), target (-4.8, 0.5, -2.0)
+    # View dir = target - cam = [1.7, -0.1, -6.0], unit ≈ [0.272, -0.016, -0.962]
+    # Left vector (up × view) = [-0.962, 0, -0.272] (unit)
+    # At 3 units ahead: cam + 3*view = [-5.684, 0.552, 1.114]
+    # Frame width at 3 units = 2*3*tan(27°) ≈ 3.06 (spans -1.53 to +1.53)
+    # Huge trunk: center at -1.05 in frame coords → +1.05 along left vector
+    # Position = [-5.684, 0.552, 1.114] + 1.05*[-0.962, 0, -0.272] = [-6.694, 0.552, 0.828]
+    # Distance from cam ≈ 3.18, trunk radius at cam height ~0.55 (trunk_scale=0.92)
+    # Span at cam height: -1.05 ± 0.55 → [-1.6, -0.5] (left third only)
+    # Roots flare to 0.48 world at base → frame ±0.45 at 3.18 → rightmost root at -0.6 (> -0.3 OK)
+    huge_trunk_x = -6.694
+    huge_trunk_z = 0.828
+    place_jungle_tree(huge_trunk_x, huge_trunk_z, scale=1.6, trunk_scale=0.92, rng=rng_trees)
 
-    # Right bank trees
-    for i in range(10):
-        t = 0.1 + i * 0.09
-        cx, cz = river_centerline(t)
-        w = river_width(t) / 2.0
-        cx2, cz2 = river_centerline(t + 0.01)
-        tx, tz = cx2 - cx, cz2 - cz
-        length = math.hypot(tx, tz)
-        nx, nz = -tz/length, tx/length if length > 0 else (0, 1)
-        # Place on right bank, at least 1.5 units from water
-        tree_x = cx + nx * (w + 2.0 + rng_trees.uniform(0, 3.0))
-        tree_z = cz + nz * (w + 2.0 + rng_trees.uniform(0, 3.0))
-        place_jungle_tree(tree_x, tree_z, rng_trees.uniform(0.7, 1.3), rng=rng_trees)
+    # ===== SLIM TRUNK: right frame edge, center at +1.35 in frame coords =====
+    # Frame right edge at 3 units = +1.53, so +1.35 frames the edge
+    # Center at +1.35 in frame coords → -1.35 along left vector
+    # Position = [-5.684, 0.552, 1.114] - 1.35*[-0.962, 0, -0.272] = [-4.385, 0.552, 1.481]
+    # Distance from cam ≈ 3.29, trunk radius at cam height ~0.165 (scale=0.8, trunk_scale=0.6)
+    # Span at cam height: +1.35 ± 0.165 → [1.185, 1.515] (frames right edge, not over river)
+    slim_trunk_x = -4.385
+    slim_trunk_z = 1.481
+    place_jungle_tree(slim_trunk_x, slim_trunk_z, scale=0.8, trunk_scale=0.6, rng=rng_trees)
 
-    # Far background trees (smaller, darker)
-    for i in range(15):
-        t = 0.5 + i * 0.03
+    # ===== DENSE FOLIAGE WALLS on both banks (replace far background trees) =====
+    # Left bank foliage wall
+    for i in range(25):
+        t = 0.08 + i * 0.035  # from near to far
         cx, cz = river_centerline(t)
         w = river_width(t) / 2.0
         cx2, cz2 = river_centerline(t + 0.01)
         tx, tz = cx2 - cx, cz2 - cz
         length = math.hypot(tx, tz)
         nx, nz = -tz/length, tx/length if length > 0 else (0, 1)
+        # Dense wall on left bank
+        tree_x = cx - nx * (w + 1.5 + rng_trees.uniform(0, 2.5))
+        tree_z = cz - nz * (w + 1.5 + rng_trees.uniform(0, 2.5))
+        place_jungle_tree(tree_x, tree_z, rng_trees.uniform(0.6, 1.1), rng=rng_trees)
+
+    # Right bank foliage wall
+    for i in range(20):
+        t = 0.1 + i * 0.04
+        cx, cz = river_centerline(t)
+        w = river_width(t) / 2.0
+        cx2, cz2 = river_centerline(t + 0.01)
+        tx, tz = cx2 - cx, cz2 - cz
+        length = math.hypot(tx, tz)
+        nx, nz = -tz/length, tx/length if length > 0 else (0, 1)
+        tree_x = cx + nx * (w + 1.5 + rng_trees.uniform(0, 2.5))
+        tree_z = cz + nz * (w + 1.5 + rng_trees.uniform(0, 2.5))
+        place_jungle_tree(tree_x, tree_z, rng_trees.uniform(0.6, 1.1), rng=rng_trees)
+
+    # ===== FAR JUNGLE MASSES: river disappears into dense jungle mist (no open plain) =====
+    for i in range(30):
+        t = 0.45 + i * 0.018  # far distance
+        cx, cz = river_centerline(t)
+        w = river_width(t) / 2.0
+        cx2, cz2 = river_centerline(t + 0.01)
+        tx, tz = cx2 - cx, cz2 - cz
+        length = math.hypot(tx, tz)
+        nx, nz = -tz/length, tx/length if length > 0 else (0, 1)
+        # Both sides, dense, smaller scale for depth
         side = rng_trees.choice([-1, 1])
-        tree_x = cx + side * nx * (w + 5.0 + rng_trees.uniform(0, 8.0))
-        tree_z = cz + side * nz * (w + 5.0 + rng_trees.uniform(0, 8.0))
-        place_jungle_tree(tree_x, tree_z, rng_trees.uniform(0.4, 0.7), rng=rng_trees)
+        tree_x = cx + side * nx * (w + 3.0 + rng_trees.uniform(0, 6.0))
+        tree_z = cz + side * nz * (w + 3.0 + rng_trees.uniform(0, 6.0))
+        place_jungle_tree(tree_x, tree_z, rng_trees.uniform(0.3, 0.55), rng=rng_trees)
+
+    # ===== CANOPY CLOSURE: extend canopy clumps to cover entire top of frame,
+    # leaving one glowing gap upper-centre above far river =====
+    # Large canopy sheets spanning across the river at multiple distances
+    if FEATURES["canopy"]:
+        # Near canopy (left side, over huge trunk)
+        clump(huge_trunk_x, 11.0, huge_trunk_z, 6.0, 2000, 0.3, "jungle_leafDeep", rng=rng_trees)
+        clump(huge_trunk_x, 12.0, huge_trunk_z, 5.0, 1200, 0.25, "jungle_leaf", rng=rng_trees)
+
+        # Mid canopy (spanning across river)
+        clump(-5.0, 10.0, -5.0, 8.0, 2500, 0.35, "jungle_leafDeep", rng=rng_trees)
+        clump(-5.0, 11.5, -5.0, 7.0, 1800, 0.3, "jungle_leaf", rng=rng_trees)
+        clump(-5.0, 13.0, -5.0, 6.0, 1000, 0.25, "jungle_leafHi", rng=rng_trees)
+
+        # Far canopy (above vanishing point) - leave gap at upper-centre
+        # Gap will be around x=-7, y=14-16, z=-15 (above far river bend)
+        clump(-10.0, 12.0, -12.0, 5.0, 1500, 0.3, "jungle_leafDeep", rng=rng_trees)
+        clump(-4.0, 12.0, -12.0, 5.0, 1500, 0.3, "jungle_leafDeep", rng=rng_trees)
+        # Gap centre: skip clump at x=-7, y=14-16, z=-15
+        clump(-13.0, 13.0, -18.0, 4.0, 800, 0.25, "jungle_leaf", rng=rng_trees)
+        clump(-1.0, 13.0, -18.0, 4.0, 800, 0.25, "jungle_leaf", rng=rng_trees)
 
 # ------------------------------------------------------------------ Foreground foliage on left bank (camera side)
 # Dense undergrowth, ferns, large leaves near camera
