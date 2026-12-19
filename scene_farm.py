@@ -14,7 +14,7 @@ import numpy as np
 from style import C, PALETTE, STYLE, PROGRAMS
 
 from kit import (
-    toon, flat, tri, poly, limb, clump,
+    toon, flat, tri, poly, disc, limb, clump,
     materials, buffers, geometry, nodes, M,
     write_scene, render_scene,
 )
@@ -35,7 +35,7 @@ FPS, DUR = 24, 10
 FEATURES = {
     "terraces": True, "hills": True, "mountains": True, "mist": True,
     "bananas": True, "pines": True, "mid_trees": True, "grass": True,
-    "kubo": True, "coop": True, "chickens": False, "farmer": False,     # later rounds
+    "kubo": True, "coop": True, "chickens": True, "farmer": False,     # later rounds
 }
 
 # ------------------------------------------------------------------ farm palette (scene overrides; style.py untouched)
@@ -55,7 +55,12 @@ FARM_PALETTE = {
     # bahay kubo and coop
     "thatch_sun": "d6b874", "thatch_shade": "8a6f45", "thatch_dark_sun": "a88b55", "thatch_dark_shade": "5e4a30",
     "bamboo_sun": "cfae72", "bamboo_shade": "7d6442", "slat_sun": "b18f58", "slat_shade": "634f34",
-    "post_sun": "8a6a45", "post_shade": "4a3a28", "opening_sun": "3d3226", "opening_shade": "241d16",
+    "post_sun": "8a6a45", "post_shade": "4a3a28", "opening": "2a2119",
+    # chickens (native hens, red-gold rooster)
+    "hen_sun": "c07a3c", "hen_shade": "6e4325", "hen_dark_sun": "7d4a26", "hen_dark_shade": "40261a",
+    "roo_sun": "c4552a", "roo_shade": "6e2a18", "hackle_sun": "e3a443", "hackle_shade": "8a5a22",
+    "tail_sun": "2f4a3a", "tail_shade": "111a14", "comb_sun": "d8342a", "comb_shade": "7a1a14",
+    "beak_sun": "e2b650", "beak_shade": "8a6a2a", "eye": "151010",
     # flat (unlit) far layers: nearer = greener and darker, farther = bluer and paler
     "hill_mid": "5f9264", "hill_right": "6a9a6a", "mtn_near": "6f9c96", "mtn_far": "8fb3b8",
     "mtn_farthest": "aec8cc", "mist": "bcd3cf", "mist_low": "d6e4df", "mist_far": "c9dcdb", "mist_far_low": "dde8e5",
@@ -104,7 +109,7 @@ toon("thatch_dark", P["thatch_dark_sun"], P["thatch_dark_shade"], 9)
 toon("bamboo", P["bamboo_sun"], P["bamboo_shade"], 7)
 toon("slat", P["slat_sun"], P["slat_shade"], 7)
 toon("post", P["post_sun"], P["post_shade"], 7)
-toon("opening", P["opening_sun"], P["opening_shade"], 4)
+flat("opening", P["opening"])          # unlit, so the shared shadow tint cannot turn it blue-grey
 for n, a in [("grass_a", 0.05), ("grass_b", 0.05), ("banana", 0.012), ("banana_dark", 0.01),
              ("pine", 0.004), ("tree_mid", 0.006)]:
     materials[n]["inputs"]["sway"] = a
@@ -461,6 +466,88 @@ if FEATURES["coop"]:
         y, z = c["floor"] * (1 - u), c["zF"] + 0.7 * u
         box6("slat", 3.52, 3.83, y, y + 0.025, z - 0.02, z + 0.02)
 
+# ------------------------------------------------------------------ chickens
+# Each chicken gets its own set of materials (c<i>_<part>) so its node can be moved and tilted on its own
+# later (pecking, running). Geometry is built around the chicken's feet at (0, 0, 0) and the node gets a
+# translation to its spot in the yard (set after write_scene). Profiles face the camera like the other props.
+CHICK_BASE = {
+    "hen": ("hen_sun", "hen_shade", 4), "hen_dark": ("hen_dark_sun", "hen_dark_shade", 4),
+    "roo": ("roo_sun", "roo_shade", 4), "hackle": ("hackle_sun", "hackle_shade", 4),
+    "tail": ("tail_sun", "tail_shade", 3), "comb": ("comb_sun", "comb_shade", 3),
+    "beak": ("beak_sun", "beak_shade", 3),
+}
+for _n, (_a, _b, _g) in CHICK_BASE.items():
+    toon("chk_" + _n, P[_a], P[_b], _g)
+materials["chk_tail"]["inputs"]["hi"] = 1.0
+flat("chk_eye", P["eye"])
+
+# (x, z, facing +1 right / -1 left, rooster?)
+CHICKENS = [(-0.7, 0.4, 1, True), (-1.7, 0.9, 1, False), (-1.4, -1.0, 1, False),
+            (-0.1, -0.3, -1, False), (-2.3, -0.2, 1, False), (0.6, 1.2, -1, False)]
+CHICK_SCALE = 1.2
+
+
+def chicken(i, facing, rooster, rng):
+    s = CHICK_SCALE * (1.2 if rooster else 1.0) * rng.uniform(0.93, 1.05)
+    parts = {}
+
+    def m(part):
+        name = "c%d_%s" % (i, part)
+        if name not in materials:
+            materials[name] = {"program": materials["chk_" + part]["program"],
+                               "inputs": dict(materials["chk_" + part]["inputs"])}
+        parts[part] = name
+        return name
+
+    def X(x):
+        return facing * x * s
+
+    def Y(y):
+        return y * s
+
+    body = m("roo" if rooster else "hen")
+    dark = m("tail" if rooster else "hen_dark")
+    # tail (behind the body)
+    if rooster:
+        for j, (h, back) in enumerate(((0.52, 0.3), (0.46, 0.34), (0.4, 0.36), (0.34, 0.33))):
+            pts = [(-0.1 - back * t, 0.24 + (h - 0.24) * math.sin(math.pi * t * 0.8) - 0.12 * t * t) for t in np.linspace(0, 1, 8)]
+            for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+                w = 0.028 * (1 - 0.5 * (x0 / -0.45))
+                poly(dark, [(X(x0), Y(y0 - w), -0.012 - 0.002 * j), (X(x1), Y(y1 - w), -0.012 - 0.002 * j),
+                            (X(x1), Y(y1 + w), -0.012 - 0.002 * j), (X(x0), Y(y0 + w), -0.012 - 0.002 * j)])
+    else:
+        poly(dark, [(X(-0.1), Y(0.16), -0.01), (X(-0.13), Y(0.27), -0.01), (X(-0.24), Y(0.37), -0.01),
+                    (X(-0.22), Y(0.24), -0.01)])
+    # legs
+    leg = m("beak")
+    for lx in (0.0, -0.05):
+        poly(leg, [(X(lx - 0.008), Y(0.11), -0.008), (X(lx + 0.008), Y(0.11), -0.008),
+                   (X(lx + 0.02 + 0.006), 0.0, -0.008), (X(lx + 0.02 - 0.006), 0.0, -0.008)])
+        tri(leg, (X(lx - 0.02), 0.0, -0.007), (X(lx + 0.07), 0.0, -0.007), (X(lx + 0.02), Y(0.02), -0.007))
+    # body, breast, wing
+    disc(body, X(0.0), Y(0.2), 0.0, 0.17 * s, 0.12 * s, 16)
+    disc(body, X(0.08), Y(0.23), 0.002, 0.09 * s, 0.09 * s, 12)
+    disc(dark if not rooster else m("hen_dark"), X(-0.03), Y(0.2), 0.01, 0.1 * s, 0.06 * s, 12)
+    # neck and head (rooster: golden hackle)
+    neck = m("hackle") if rooster else body
+    disc(neck, X(0.11), Y(0.31), 0.004, 0.055 * s, 0.09 * s, 12)
+    disc(neck, X(0.14), Y(0.4), 0.006, 0.048 * s, 0.045 * s, 12)
+    comb = m("comb")
+    for cx, cr in ((0.12, 0.018), (0.145, 0.024), (0.17, 0.018)) if rooster else ((0.145, 0.016),):
+        disc(comb, X(cx), Y(0.445), 0.007, cr * s, cr * s * 1.2, 8)
+    disc(comb, X(0.17), Y(0.36), 0.008, (0.02 if rooster else 0.012) * s, (0.03 if rooster else 0.016) * s, 8)
+    beak = m("beak")
+    tri(beak, (X(0.18), Y(0.415), 0.01), (X(0.18), Y(0.39), 0.01), (X(0.215), Y(0.398), 0.01))
+    disc(m("eye"), X(0.15), Y(0.41), 0.014, 0.009 * s, 0.009 * s, 6)
+    return parts
+
+
+CHICK_PARTS = {}
+if FEATURES["chickens"]:
+    rng_chk = random.Random(406)
+    for i, (cx, cz, facing, rooster) in enumerate(CHICKENS):
+        CHICK_PARTS[i] = chicken(i, facing, rooster, rng_chk)
+
 # ------------------------------------------------------------------ lights and camera
 nodes.append({"name": "sun", "type": "light", "shape": "sun", "translation": FARM_STYLE["sun_translation"],
               "target": [0, 0, 0], "energy": FARM_STYLE["sun_energy"], "angle": 0.01})
@@ -496,9 +583,13 @@ write_scene(OUT, GEO, programs, materials, buffers, geometry, nodes, tracks, DUR
 _scene_path = os.path.join(OUT, "ghibli.json")
 with open(_scene_path) as fh:
     _scene = json.load(fh)
+_chick_pos = {"m_c%d_%s" % (i, part): [CHICKENS[i][0], 0.0, CHICKENS[i][1]]
+              for i, parts in CHICK_PARTS.items() for part in parts}
 for _n in _scene["nodes"]:
     if _n.get("type") == "mesh" and _n.get("materials", [None])[0] in NO_SHADOW:
         _n["visible_shadow"] = False
+    if _n["name"] in _chick_pos:          # chickens are built around their feet; place them in the yard
+        _n["translation"] = _chick_pos[_n["name"]]
 with open(_scene_path, "w") as fh:
     json.dump(_scene, fh)
 
