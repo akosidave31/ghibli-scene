@@ -35,7 +35,7 @@ FPS, DUR = 24, 10
 FEATURES = {
     "terraces": True, "hills": True, "mountains": True, "mist": True,
     "bananas": True, "pines": True, "mid_trees": True, "grass": True,
-    "kubo": False, "chickens": False, "farmer": False,     # later rounds
+    "kubo": True, "coop": True, "chickens": False, "farmer": False,     # later rounds
 }
 
 # ------------------------------------------------------------------ farm palette (scene overrides; style.py untouched)
@@ -52,6 +52,10 @@ FARM_PALETTE = {
     "banana_stem_sun": "8a9a52", "banana_stem_shade": "4a5a32",
     "pine_bark_sun": "7a6248", "pine_bark_shade": "3e3226", "pine_sun": "4f7a45", "pine_shade": "263f2c",
     "pine_far_sun": "4d7656", "pine_far_shade": "2c4a3a", "tree_mid_sun": "6e9e52", "tree_mid_shade": "355a3c",
+    # bahay kubo and coop
+    "thatch_sun": "d6b874", "thatch_shade": "8a6f45", "thatch_dark_sun": "a88b55", "thatch_dark_shade": "5e4a30",
+    "bamboo_sun": "cfae72", "bamboo_shade": "7d6442", "slat_sun": "b18f58", "slat_shade": "634f34",
+    "post_sun": "8a6a45", "post_shade": "4a3a28", "opening_sun": "3d3226", "opening_shade": "241d16",
     # flat (unlit) far layers: nearer = greener and darker, farther = bluer and paler
     "hill_mid": "5f9264", "hill_right": "6a9a6a", "mtn_near": "6f9c96", "mtn_far": "8fb3b8",
     "mtn_farthest": "aec8cc", "mist": "bcd3cf", "mist_low": "d6e4df", "mist_far": "c9dcdb", "mist_far_low": "dde8e5",
@@ -95,6 +99,12 @@ toon("pine_bark", P["pine_bark_sun"], P["pine_bark_shade"], 8)
 toon("pine", P["pine_sun"], P["pine_shade"], 3)
 toon("pine_far", P["pine_far_sun"], P["pine_far_shade"], 3)
 toon("tree_mid", P["tree_mid_sun"], P["tree_mid_shade"], 3)
+toon("thatch", P["thatch_sun"], P["thatch_shade"], 9)
+toon("thatch_dark", P["thatch_dark_sun"], P["thatch_dark_shade"], 9)
+toon("bamboo", P["bamboo_sun"], P["bamboo_shade"], 7)
+toon("slat", P["slat_sun"], P["slat_shade"], 7)
+toon("post", P["post_sun"], P["post_shade"], 7)
+toon("opening", P["opening_sun"], P["opening_shade"], 4)
 for n, a in [("grass_a", 0.05), ("grass_b", 0.05), ("banana", 0.012), ("banana_dark", 0.01),
              ("pine", 0.004), ("tree_mid", 0.006)]:
     materials[n]["inputs"]["sway"] = a
@@ -254,11 +264,13 @@ def banana(x, z, h, rng, n_leaves=8):
             left.append((mx + px * w, my + py * w))
             right.append((mx - px * w, my - py * w))
         mat = "banana_dark" if old else "banana"
-        for k in range(n):
-            for edge in (left, right):
-                if k > 3 and rng.random() < 0.18:   # torn strip: skip this half-panel
-                    continue
-                poly(mat, [(mid[k][0], mid[k][1], zl), (edge[k][0], edge[k][1], zl),
+        for edge in (left, right):
+            splits = {k for k in range(4, n - 1) if rng.random() < 0.08}   # a few long splits per side
+            for k in range(n):
+                e0 = edge[k]
+                if k in splits:   # narrow cut: start this panel a little past the previous one
+                    e0 = (edge[k][0] + (edge[k + 1][0] - edge[k][0]) * 0.25, edge[k][1] + (edge[k + 1][1] - edge[k][1]) * 0.25)
+                poly(mat, [(mid[k][0], mid[k][1], zl), (e0[0], e0[1], zl),
                            (edge[k + 1][0], edge[k + 1][1], zl), (mid[k + 1][0], mid[k + 1][1], zl)])
 
 
@@ -279,10 +291,9 @@ if FEATURES["mid_trees"]:   # tree masses behind where the kubo will stand
               rng_trees.uniform(1.0, 1.7), 90, 0.22, "tree_mid", rng=rng_trees)
 
 if FEATURES["bananas"]:
-    banana(-2.1, 1.0, 2.3, rng_trees, 9)
-    banana(-1.5, -0.8, 2.6, rng_trees, 8)
-    banana(-3.2, -2.6, 2.2, rng_trees, 7)
-    banana(4.8, -6.0, 2.2, rng_trees, 7)
+    banana(-2.6, 1.2, 2.3, rng_trees, 9)      # left edge, foreground
+    banana(-3.6, -2.6, 2.4, rng_trees, 7)     # left edge, behind
+    banana(1.0, -7.5, 2.2, rng_trees, 7)      # between the farmer and the kubo, far back
 
 # ------------------------------------------------------------------ grass
 if FEATURES["grass"]:
@@ -302,6 +313,153 @@ if FEATURES["grass"]:
     for _ in range(150):   # small patch, bottom-right
         blade("grass_b", rng_grass.uniform(5.0, 8.0), rng_grass.uniform(0.8, 2.4),
               rng_grass.uniform(0.15, 0.4), 0.04, rng_grass.uniform(-0.08, 0.1))
+
+# ------------------------------------------------------------------ bahay kubo and chicken coop (right third)
+def box6(m, x0, x1, y0, y1, z0, z1):
+    """Closed box from six quads."""
+    for q in ([(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)],
+              [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0)],
+              [(x0, y0, z0), (x0, y0, z1), (x0, y1, z1), (x0, y1, z0)],
+              [(x1, y0, z0), (x1, y0, z1), (x1, y1, z1), (x1, y1, z0)],
+              [(x0, y1, z0), (x1, y1, z0), (x1, y1, z1), (x0, y1, z1)],
+              [(x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)]):
+        poly(m, q)
+
+
+def front_panel(m, x0, x1, y0, y1, z):        # wall piece in the XY plane, facing the camera
+    poly(m, [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)])
+
+
+def side_panel(m, z0, z1, y0, y1, x):         # wall piece in the ZY plane (left side)
+    poly(m, [(x, y0, z0), (x, y0, z1), (x, y1, z1), (x, y1, z0)])
+
+
+def strip(m, p0, p1, w, n):
+    """Thin flat strip from p0 to p1, width w, lying on a surface with normal n (pushed 1 cm out)."""
+    p0, p1, n = np.array(p0, float), np.array(p1, float), np.array(n, float)
+    d = p1 - p0
+    side = np.cross(d, n)
+    side = side / (np.linalg.norm(side) + 1e-9) * w / 2
+    o = n / (np.linalg.norm(n) + 1e-9) * 0.01
+    poly(m, [tuple(p0 - side + o), tuple(p0 + side + o), tuple(p1 + side + o), tuple(p1 - side + o)])
+
+
+def face_normal(a, b, c):
+    n = np.cross(np.array(b) - np.array(a), np.array(c) - np.array(a))
+    if np.dot(n, CAM - np.array(a)) < 0:
+        n = -n
+    return n / np.linalg.norm(n)
+
+
+def hip_roof(xL, xR, zF, zB, ye, yr, inset, rng):
+    zm = (zF + zB) / 2
+    xa, xb = xL + inset, xR - inset
+    E_FL, E_FR, E_BL, E_BR = (xL, ye, zF), (xR, ye, zF), (xL, ye, zB), (xR, ye, zB)
+    RA, RB = (xa, yr, zm), (xb, yr, zm)
+    poly("thatch", [E_FL, E_FR, RB, RA])          # front slope
+    poly("thatch", [E_BL, E_BR, RB, RA])          # back slope
+    poly("thatch", [E_FL, E_BL, RA])              # left hip
+    poly("thatch", [E_FR, E_BR, RB])              # right hip
+    nf, nl = face_normal(E_FL, E_FR, RB), face_normal(E_FL, E_BL, RA)
+    for u in np.linspace(0.03, 0.97, 22):         # straw streaks, front slope
+        p0 = np.array(E_FL) + (np.array(E_FR) - np.array(E_FL)) * u
+        p1 = np.array(RA) + (np.array(RB) - np.array(RA)) * u
+        strip("thatch_dark", p0, p1 + (p0 - p1) * rng.uniform(0.0, 0.35), 0.035, nf)
+    for u in np.linspace(0.05, 0.95, 12):         # straw streaks, left hip
+        p0 = np.array(E_FL) + (np.array(E_BL) - np.array(E_FL)) * u
+        strip("thatch_dark", p0, np.array(RA) + (p0 - np.array(RA)) * rng.uniform(0.15, 0.45), 0.035, nl)
+    for u in (0.22, 0.5, 0.78):                   # bamboo poles tied on the front slope
+        p0 = np.array(E_FL) + (np.array(E_FR) - np.array(E_FL)) * u
+        p1 = np.array(RA) + (np.array(RB) - np.array(RA)) * u
+        strip("post", p0 + (p0 - p1) * 0.06, p1, 0.05, nf * 2)
+    strip("thatch_dark", RA, RB, 0.12, (0, 1, 0))  # ridge cap
+    # thick straw fringe hanging under the eaves (front and left)
+    front_panel("thatch_dark", xL, xR, ye - 0.2, ye, zF + 0.002)
+    side_panel("thatch_dark", zB, zF, ye - 0.2, ye, xL - 0.002)
+
+
+def slats_front(x0, x1, y0, y1, z, step=0.13):
+    for x in np.arange(x0 + step / 2, x1, step):
+        front_panel("slat", x - 0.012, x + 0.012, y0, y1, z + 0.006)
+
+
+def slats_side(z0, z1, y0, y1, x, step=0.13):
+    for z in np.arange(z0 + step / 2, z1, step):
+        side_panel("slat", z - 0.012, z + 0.012, y0, y1, x - 0.006)
+
+
+def opening_front(x0, x1, y0, y1, z):
+    front_panel("opening", x0, x1, y0, y1, z + 0.012)
+    for a, b, c, d in ((x0 - 0.06, x1 + 0.06, y1, y1 + 0.06), (x0 - 0.06, x1 + 0.06, y0 - 0.06, y0),
+                       (x0 - 0.06, x0, y0, y1), (x1, x1 + 0.06, y0, y1)):
+        front_panel("post", a, b, c, d, z + 0.016)
+
+
+def opening_side(z0, z1, y0, y1, x):
+    side_panel("opening", z0, z1, y0, y1, x - 0.012)
+    for a, b, c, d in ((z0 - 0.06, z1 + 0.06, y1, y1 + 0.06), (z0 - 0.06, z1 + 0.06, y0 - 0.06, y0),
+                       (z0 - 0.06, z0, y0, y1), (z1, z1 + 0.06, y0, y1)):
+        side_panel("post", a, b, c, d, x - 0.016)
+
+
+def ladder(x0, x1, top, bottom, rungs):
+    """Ladder leaning from top=(y, z) down to bottom=(0, z)."""
+    (yt, zt), (yb, zb) = top, bottom
+    for x in (x0, x1):
+        poly("post", [(x - 0.035, yb, zb), (x + 0.035, yb, zb), (x + 0.035, yt, zt), (x - 0.035, yt, zt)])
+        poly("post", [(x - 0.035, yb, zb), (x - 0.035, yb, zb - 0.05), (x - 0.035, yt, zt - 0.05), (x - 0.035, yt, zt)])
+    for i in range(1, rungs + 1):
+        u = i / (rungs + 1)
+        y, z = yb + (yt - yb) * u, zb + (zt - zb) * u
+        box6("post", x0, x1, y - 0.025, y + 0.025, z - 0.04, z + 0.02)
+
+
+KUBO = dict(x0=1.6, x1=5.6, zF=-2.6, zB=-6.1, floor=1.0, wall_top=2.85)
+if FEATURES["kubo"]:
+    k = KUBO
+    for px in (k["x0"], (k["x0"] + k["x1"]) / 2, k["x1"]):          # stilts
+        for pz in (k["zF"], (k["zF"] + k["zB"]) / 2, k["zB"]):
+            box6("post", px - 0.07, px + 0.07, 0.0, k["floor"], pz - 0.07, pz + 0.07)
+    box6("post", k["x0"] - 0.1, k["x1"] + 0.1, k["floor"] - 0.12, k["floor"], k["zB"] - 0.1, k["zF"] + 0.1)  # floor
+    box6("bamboo", k["x0"], k["x1"], k["floor"], k["wall_top"], k["zB"], k["zF"])                           # walls
+    slats_front(k["x0"], k["x1"], k["floor"], k["wall_top"], k["zF"])
+    slats_side(k["zB"], k["zF"], k["floor"], k["wall_top"], k["x0"])
+    for y in (k["floor"] + 0.05, k["floor"] + 0.55, k["wall_top"] - 0.05):    # horizontal frame poles
+        front_panel("post", k["x0"], k["x1"], y - 0.035, y + 0.035, k["zF"] + 0.02)
+        side_panel("post", k["zB"], k["zF"], y - 0.035, y + 0.035, k["x0"] - 0.02)
+    for px in (k["x0"], k["x1"]):                                               # corner posts
+        box6("post", px - 0.08, px + 0.08, 0.0, k["wall_top"], k["zF"] - 0.08, k["zF"] + 0.08)
+    opening_front(2.45, 3.15, k["floor"] + 0.05, 2.45, k["zF"])                # door
+    opening_front(3.9, 4.95, 1.65, 2.35, k["zF"])                              # front window
+    opening_side(-5.1, -3.9, 1.65, 2.35, k["x0"])                              # side window
+    ladder(2.5, 3.1, (k["floor"], k["zF"] + 0.05), (0.0, k["zF"] + 1.0), 4)
+    hip_roof(k["x0"] - 0.55, k["x1"] + 0.55, k["zF"] + 0.6, k["zB"] - 0.6, k["wall_top"] - 0.05, 5.3, 1.5, rng_yard)
+
+COOP = dict(x0=3.3, x1=4.6, zF=-0.7, zB=-1.8, floor=0.35, wall_top=1.1)
+if FEATURES["coop"]:
+    c = COOP
+    for px in (c["x0"] + 0.06, c["x1"] - 0.06):
+        for pz in (c["zF"] - 0.06, c["zB"] + 0.06):
+            box6("post", px - 0.04, px + 0.04, 0.0, c["floor"], pz - 0.04, pz + 0.04)
+    box6("bamboo", c["x0"], c["x1"], c["floor"], c["wall_top"], c["zB"], c["zF"])
+    slats_front(c["x0"], c["x1"], c["floor"], c["wall_top"], c["zF"], 0.09)
+    slats_side(c["zB"], c["zF"], c["floor"], c["wall_top"], c["x0"], 0.09)
+    opening_front(3.5, 3.85, c["floor"] + 0.03, 0.75, c["zF"])                 # little door
+    zm = (c["zF"] + c["zB"]) / 2
+    for zs in (c["zF"] + 0.25, c["zB"] - 0.25):                               # gable roof, ridge along x
+        poly("thatch", [(c["x0"] - 0.2, c["wall_top"] - 0.05, zs), (c["x1"] + 0.2, c["wall_top"] - 0.05, zs),
+                        (c["x1"] + 0.2, 1.65, zm), (c["x0"] - 0.2, 1.65, zm)])
+    poly("bamboo", [(c["x0"], c["wall_top"], c["zF"]), (c["x0"], c["wall_top"], c["zB"]), (c["x0"], 1.6, zm)])  # gable end
+    front_panel("thatch_dark", c["x0"] - 0.2, c["x1"] + 0.2, c["wall_top"] - 0.15, c["wall_top"] - 0.03, c["zF"] + 0.26)
+    nf = face_normal((c["x0"], c["wall_top"], c["zF"] + 0.25), (c["x1"], c["wall_top"], c["zF"] + 0.25), (c["x1"], 1.65, zm))
+    for u in np.linspace(0.04, 0.96, 12):
+        x = c["x0"] - 0.2 + (c["x1"] - c["x0"] + 0.4) * u
+        strip("thatch_dark", (x, c["wall_top"] - 0.05, c["zF"] + 0.25), (x, 1.5, zm + 0.12), 0.03, nf)
+    # ramp from the little door down to the ground, with cleats
+    poly("post", [(3.52, c["floor"], c["zF"]), (3.83, c["floor"], c["zF"]), (3.83, 0.0, c["zF"] + 0.7), (3.52, 0.0, c["zF"] + 0.7)])
+    for u in (0.25, 0.5, 0.75):
+        y, z = c["floor"] * (1 - u), c["zF"] + 0.7 * u
+        box6("slat", 3.52, 3.83, y, y + 0.025, z - 0.02, z + 0.02)
 
 # ------------------------------------------------------------------ lights and camera
 nodes.append({"name": "sun", "type": "light", "shape": "sun", "translation": FARM_STYLE["sun_translation"],
