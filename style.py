@@ -232,24 +232,16 @@ float3 environment(EnvironmentContext ctx, Inputs inputs){ return inputs.col; }
 
 WATER = """
 struct Inputs { float3 deep=float3(0.15,0.4,0.4); float3 shallow=float3(0.25,0.55,0.55);
-  float3 sky=float3(0.55,0.78,0.88); float3 glint=float3(1.0,0.85,0.5); };
+  float3 sky=float3(0.55,0.78,0.88); float3 glint=float3(1.0,0.85,0.5); float edge=0.0; };
 Closure surface(ShadingContext ctx, Inputs inputs){
   Closure c={}; c.specular_weight=0.0; return c;
 }
 Closure lit(ShadingContext ctx, Inputs inputs, Lighting light){
-  // Expect river geometry to have a 'd_center' attribute (0 at center, 1 at edges)
-  // Passed via vertex buffer or computed from position.x relative to river center
-  float d = 0.0;
-  // We encode distance from center in a custom attribute; fallback to world x position relative to river
-  // For now use POSITION.x as proxy (river flows roughly along -z)
   float3 p = ctx.POSITION;
   // Soft elongated ripple streaks along flow direction (z axis)
   float ripple = fbm(float2(p.x*0.8 - ctx.time*0.3, p.z*0.08 + ctx.time*0.12));
-  // Distance from river center: estimate from width (~1.25 to 1.75 half-width)
-  // We build river as center + edges so d comes from which strip we're on
-  // Use rest_position.x as distance proxy (center strip has small |x|, edge strips have large |x|)
-  float d_center = abs(ctx.rest_position.x) / 1.75; // 0 at center, ~1 at edges
-  d = saturate(d_center);
+  // Use inputs.edge (0.0 = center strip, 1.0 = edge strips) to lighten toward banks
+  float d = inputs.edge;
   // Base colour: deep in center, shallow toward edges
   float3 base = lerp(inputs.deep, inputs.shallow, smoothstep(0.3, 0.8, d));
   // Ripple modulation: slight colour shift along streaks

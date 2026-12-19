@@ -88,11 +88,21 @@ materials["ground"] = {"program": "ground", "inputs": {
 
 # River water (water program: deep center, shallow edges, sky reflection, sun glint)
 from style import C as _C
-materials["river_water"] = {"program": "water", "inputs": {
+# Center strip: edge = 0.0 (deep)
+materials["river_deep"] = {"program": "water", "inputs": {
     "deep": _C(JUNGLE_PALETTE["river_deep"]),
     "shallow": _C(JUNGLE_PALETTE["river_shallow"]),
     "sky": _C(JUNGLE_PALETTE["river_sky"]),
     "glint": _C(JUNGLE_PALETTE["river_glint"]),
+    "edge": 0.0,
+}}
+# Edge strips: edge = 1.0 (shallow)
+materials["river_edge"] = {"program": "water", "inputs": {
+    "deep": _C(JUNGLE_PALETTE["river_deep"]),
+    "shallow": _C(JUNGLE_PALETTE["river_shallow"]),
+    "sky": _C(JUNGLE_PALETTE["river_sky"]),
+    "glint": _C(JUNGLE_PALETTE["river_glint"]),
+    "edge": 1.0,
 }}
 
 # River banks
@@ -206,36 +216,36 @@ for i in range(num_segments + 1):
     y_bank = bank_height
 
     if i > 0:
-        # Center strip (deep water) - rest_position.x will be small (near 0)
-        poly("river_water",
+        # Center strip (deep water) - edge = 0.0
+        poly("river_deep",
              [(prev_center_left[0], y_river, prev_center_left[1]),
               (prev_center_right[0], y_river, prev_center_right[1]),
               (center_right_x, y_river, center_right_z),
               (center_left_x, y_river, center_left_z)])
 
-        # Left edge strip (shallow water) - rest_position.x will be negative (left of center)
-        poly("river_water",
+        # Left edge strip (shallow water) - edge = 1.0
+        poly("river_edge",
              [(prev_left_edge_left[0], y_river, prev_left_edge_left[1]),
               (prev_left_edge_right[0], y_river, prev_left_edge_right[1]),
               (left_edge_right_x, y_river, left_edge_right_z),
               (left_edge_left_x, y_river, left_edge_left_z)])
 
-        # Right edge strip (shallow water) - rest_position.x will be positive (right of center)
-        poly("river_water",
+        # Right edge strip (shallow water) - edge = 1.0
+        poly("river_edge",
              [(prev_right_edge_left[0], y_river, prev_right_edge_left[1]),
               (prev_right_edge_right[0], y_river, prev_right_edge_right[1]),
               (right_edge_right_x, y_river, right_edge_right_z),
               (right_edge_left_x, y_river, right_edge_left_z)])
 
-        # Left bank quad (raised)
+        # Left bank quad (raised) - use left_edge_left_* as river edge
         poly("bank_earth",
              [(prev_left[0], 0, prev_left[1]),
-              (left_x, 0, left_z),
-              (left_x, y_bank, left_z),
+              (left_edge_left_x, 0, left_edge_left_z),
+              (left_edge_left_x, y_bank, left_edge_left_z),
               (prev_left[0], y_bank, prev_left[1])])
         poly("bank_earth",
              [(prev_left[0], y_bank, prev_left[1]),
-              (left_x, y_bank, left_z),
+              (left_edge_left_x, y_bank, left_edge_left_z),
               (left_bank_x, y_bank, left_bank_z),
               (prev_left_bank[0], y_bank, prev_left_bank[1])])
         # Left bank outer slope
@@ -245,15 +255,15 @@ for i in range(num_segments + 1):
               (left_bank_x, 0, left_bank_z),
               (prev_left_bank[0], 0, prev_left_bank[1])])
 
-        # Right bank quad (raised)
+        # Right bank quad (raised) - use right_edge_right_* as river edge
         poly("bank_earth",
              [(prev_right[0], 0, prev_right[1]),
-              (right_x, 0, right_z),
-              (right_x, y_bank, right_z),
+              (right_edge_right_x, 0, right_edge_right_z),
+              (right_edge_right_x, y_bank, right_edge_right_z),
               (prev_right[0], y_bank, prev_right[1])])
         poly("bank_earth",
              [(prev_right[0], y_bank, prev_right[1]),
-              (right_x, y_bank, right_z),
+              (right_edge_right_x, y_bank, right_edge_right_z),
               (right_bank_x, y_bank, right_bank_z),
               (prev_right_bank[0], y_bank, prev_right_bank[1])])
         # Right bank outer slope
