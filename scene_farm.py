@@ -79,6 +79,7 @@ FARM_STYLE = {
 }
 NO_SHADOW = ("hill_mid", "hill_right", "mtn_near", "mtn_far", "mtn_farthest", "mist", "mist_low", "mist_far", "mist_far_low",
              "grass_a", "grass_b",
+             "blade1", "blade2", "blade3", "blade4", "blade5",
              "banana", "banana_dark", "pine")   # leaf shadows would put the farmer in shade
 
 # ------------------------------------------------------------------ camera
@@ -104,6 +105,11 @@ toon("terrace_lip", P["lip_sun"], P["lip_shade"], 4)
 toon("riser", P["riser_sun"], P["riser_shade"], 5)
 toon("grass_a", P["grass_a_sun"], P["grass_a_shade"], 4)
 toon("grass_b", P["grass_b_sun"], P["grass_b_shade"], 4)
+BLADES = ["blade1", "blade2", "blade3", "blade4", "blade5"]
+for n in BLADES:
+    toon(n, PALETTE[n + "_sun"], PALETTE[n + "_shade"], 2)
+    materials[n]["inputs"].update(field=1.0, sway=0.12,
+                                  band_sun=C(P["ground_band_sun"]), band_shade=C(P["ground_band_shade"]))
 toon("banana", P["banana_sun"], P["banana_shade"], 3)
 toon("banana_dark", P["banana_dark_sun"], P["banana_dark_shade"], 3)
 toon("banana_stem", P["banana_stem_sun"], P["banana_stem_shade"], 6)
@@ -313,23 +319,42 @@ if FEATURES["bananas"]:
     banana(1.0, -7.5, 2.2, rng_trees, 7)      # between the farmer and the kubo, far back
 
 # ------------------------------------------------------------------ grass
+def grass_blocked(x, z):
+    if ((x - YARD_C[0]) / 6.3) ** 2 + ((z - YARD_C[1]) / 4.1) ** 2 < 1.0:   # dirt yard
+        return True
+    if 1.0 < x < 6.2 and -6.7 < z < -2.0:      # under the kubo
+        return True
+    if 3.1 < x < 4.8 and -2.0 < z < 0.1:       # under the coop
+        return True
+    return False
+
+
+def grass_patch(x0, x1, z0, z1, clumps, hmin, hmax, near=False):
+    """Shot 1 style grass: clumps of thin blades, colour ramp by distance, soft fixed normal."""
+    made = 0
+    while made < clumps:
+        x, z = rng_grass.uniform(x0, x1), rng_grass.uniform(z0, z1)
+        if grass_blocked(x, z):
+            continue
+        dist = CAM[2] - z
+        mat = BLADES[max(0, min(4, int((dist - 4.0) / 12.0 * 4.5)))]
+        n = rng_grass.randint(12, 18) if near else rng_grass.randint(6, 9)
+        spread = rng_grass.uniform(2.0, 3.0) if near else 1.0
+        for _ in range(n):
+            bx = x + rng_grass.uniform(-0.12 * spread, 0.12 * spread)
+            bz = z + rng_grass.uniform(-0.07 * spread, 0.07 * spread)
+            h = rng_grass.uniform(hmin, hmax)
+            m = rng_grass.choice(("blade2", "blade3")) if near else mat
+            tri(m, (bx - 0.011, 0, bz), (bx + 0.011, 0, bz),
+                (bx + h * rng_grass.uniform(0.15, 0.45), h, bz), (-0.3, 0.8, 0.5))
+        made += 1
+
+
 if FEATURES["grass"]:
-    for _ in range(900):   # band along the back of the yard
-        x = rng_grass.uniform(-8, 14)
-        z = rng_grass.uniform(-8.5, YARD_C[1] - 3.8)
-        blade(rng_grass.choice(("grass_a", "grass_a", "grass_b")), x, z,
-              rng_grass.uniform(0.2, 0.55), 0.035, rng_grass.uniform(-0.08, 0.12))
-    for _ in range(380):   # tall leafy grass, bottom-left foreground
-        x = rng_grass.uniform(-4.2, -2.4)
-        z = rng_grass.uniform(0.3, 2.3)
-        blade(rng_grass.choice(("grass_a", "grass_b")), x, z,
-              rng_grass.uniform(0.3, 0.9), 0.06, rng_grass.uniform(-0.15, 0.2))
-    for _ in range(260):   # tufts along the left side of the yard
-        blade("grass_a", rng_grass.uniform(-4.5, -1.2), rng_grass.uniform(-5.5, 0.3),
-              rng_grass.uniform(0.15, 0.45), 0.035, rng_grass.uniform(-0.08, 0.1))
-    for _ in range(150):   # small patch, bottom-right
-        blade("grass_b", rng_grass.uniform(5.0, 8.0), rng_grass.uniform(0.8, 2.4),
-              rng_grass.uniform(0.15, 0.4), 0.04, rng_grass.uniform(-0.08, 0.1))
+    grass_patch(-8.0, 14.0, -8.5, -5.4, 600, 0.12, 0.45)          # band along the back of the yard
+    grass_patch(-4.5, -1.2, -5.5, 0.3, 300, 0.08, 0.35)           # left side of the yard
+    grass_patch(-4.2, -2.4, 0.3, 2.3, 120, 0.2, 0.7, near=True)   # tall grass, bottom-left foreground
+    grass_patch(5.0, 8.0, 0.8, 2.4, 80, 0.08, 0.3)                # small patch, bottom-right
 
 # ------------------------------------------------------------------ bahay kubo and chicken coop (right third)
 def box6(m, x0, x1, y0, y1, z0, z1):
