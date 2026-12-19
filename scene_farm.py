@@ -35,7 +35,7 @@ FPS, DUR = 24, 10
 FEATURES = {
     "terraces": True, "hills": True, "mountains": True, "mist": True,
     "bananas": True, "pines": True, "mid_trees": True, "grass": True,
-    "kubo": True, "coop": True, "chickens": True, "farmer": False,     # later rounds
+    "kubo": True, "coop": True, "chickens": True, "farmer": True,     # later rounds
 }
 
 # ------------------------------------------------------------------ farm palette (scene overrides; style.py untouched)
@@ -61,6 +61,12 @@ FARM_PALETTE = {
     "roo_sun": "c4552a", "roo_shade": "6e2a18", "hackle_sun": "e3a443", "hackle_shade": "8a5a22",
     "tail_sun": "2f4a3a", "tail_shade": "111a14", "comb_sun": "d8342a", "comb_shade": "7a1a14",
     "beak_sun": "e2b650", "beak_shade": "8a6a2a", "eye": "151010",
+    # farmer
+    "shirt_sun": "efebe0", "shirt_shade": "9aa3a6", "pants_sun": "6f808d", "pants_shade": "3b4652",
+    "skin_sun": "c68b5c", "skin_shade": "7a4f33", "hat_sun": "dcc184", "hat_shade": "8c7447",
+    "hat_dark_sun": "a88d55", "hat_dark_shade": "5e4a30", "hair": "1e1816",
+    "tray_sun": "c09a5e", "tray_shade": "6b5232", "rim_sun": "8c6b3e", "rim_shade": "4a3a24",
+    "corn_sun": "f0cf55", "corn_shade": "9a7a2a",
     # flat (unlit) far layers: nearer = greener and darker, farther = bluer and paler
     "hill_mid": "5f9264", "hill_right": "6a9a6a", "mtn_near": "6f9c96", "mtn_far": "8fb3b8",
     "mtn_farthest": "aec8cc", "mist": "bcd3cf", "mist_low": "d6e4df", "mist_far": "c9dcdb", "mist_far_low": "dde8e5",
@@ -109,7 +115,12 @@ toon("thatch_dark", P["thatch_dark_sun"], P["thatch_dark_shade"], 9)
 toon("bamboo", P["bamboo_sun"], P["bamboo_shade"], 7)
 toon("slat", P["slat_sun"], P["slat_shade"], 7)
 toon("post", P["post_sun"], P["post_shade"], 7)
-flat("opening", P["opening"])          # unlit, so the shared shadow tint cannot turn it blue-grey
+def pure(n, col):
+    """Exact unlit colour (flat_pure): no shadow tint and no distance haze, for dark openings and eyes."""
+    materials[n] = {"program": "flat_pure", "inputs": {"col": C(col)}}
+
+
+pure("opening", P["opening"])
 for n, a in [("grass_a", 0.05), ("grass_b", 0.05), ("banana", 0.012), ("banana_dark", 0.01),
              ("pine", 0.004), ("tree_mid", 0.006)]:
     materials[n]["inputs"]["sway"] = a
@@ -308,7 +319,7 @@ if FEATURES["grass"]:
         blade(rng_grass.choice(("grass_a", "grass_a", "grass_b")), x, z,
               rng_grass.uniform(0.2, 0.55), 0.035, rng_grass.uniform(-0.08, 0.12))
     for _ in range(380):   # tall leafy grass, bottom-left foreground
-        x = rng_grass.uniform(-4.2, -1.0)
+        x = rng_grass.uniform(-4.2, -2.4)
         z = rng_grass.uniform(0.3, 2.3)
         blade(rng_grass.choice(("grass_a", "grass_b")), x, z,
               rng_grass.uniform(0.3, 0.9), 0.06, rng_grass.uniform(-0.15, 0.2))
@@ -479,11 +490,11 @@ CHICK_BASE = {
 for _n, (_a, _b, _g) in CHICK_BASE.items():
     toon("chk_" + _n, P[_a], P[_b], _g)
 materials["chk_tail"]["inputs"]["hi"] = 1.0
-flat("chk_eye", P["eye"])
+pure("chk_eye", P["eye"])
 
 # (x, z, facing +1 right / -1 left, rooster?)
-CHICKENS = [(-0.7, 0.4, 1, True), (-1.7, 0.9, 1, False), (-1.4, -1.0, 1, False),
-            (-0.1, -0.3, -1, False), (-2.3, -0.2, 1, False), (0.6, 1.2, -1, False)]
+CHICKENS = [(-0.9, 0.3, 1, True), (-1.8, 0.6, 1, False), (-1.5, -0.9, 1, False),
+            (-0.2, -0.4, -1, False), (-2.2, -0.3, 1, False), (0.5, 1.0, -1, False)]
 CHICK_SCALE = 1.2
 
 
@@ -509,7 +520,7 @@ def chicken(i, facing, rooster, rng):
     dark = m("tail" if rooster else "hen_dark")
     # tail (behind the body)
     if rooster:
-        for j, (h, back) in enumerate(((0.52, 0.3), (0.46, 0.34), (0.4, 0.36), (0.34, 0.33))):
+        for j, (h, back) in enumerate(((0.44, 0.2), (0.4, 0.23), (0.35, 0.24), (0.31, 0.22))):
             pts = [(-0.1 - back * t, 0.24 + (h - 0.24) * math.sin(math.pi * t * 0.8) - 0.12 * t * t) for t in np.linspace(0, 1, 8)]
             for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
                 w = 0.028 * (1 - 0.5 * (x0 / -0.45))
@@ -548,6 +559,75 @@ if FEATURES["chickens"]:
     for i, (cx, cz, facing, rooster) in enumerate(CHICKENS):
         CHICK_PARTS[i] = chicken(i, facing, rooster, rng_chk)
 
+# ------------------------------------------------------------------ farmer
+# Built around his feet at (0, 0, 0), facing left toward the chickens; the node gets his yard position.
+# The throwing arm (his right, screen left) is built around its shoulder and is a separate node,
+# so the next round can swing it for the throw.
+FARMER = (0.3, 0.0, 0.0)
+SHOULDER = (-0.19, 1.38)          # throwing-arm shoulder, relative to his feet
+FARMER_NODES, ARM_NODES = [], []
+if FEATURES["farmer"]:
+    for _n, _a, _b, _g in (("f_shirt", "shirt_sun", "shirt_shade", 5), ("f_pants", "pants_sun", "pants_shade", 5),
+                           ("f_skin", "skin_sun", "skin_shade", 4), ("f_hat", "hat_sun", "hat_shade", 8),
+                           ("f_hat_dark", "hat_dark_sun", "hat_dark_shade", 8), ("f_tray", "tray_sun", "tray_shade", 9),
+                           ("f_rim", "rim_sun", "rim_shade", 8), ("f_corn", "corn_sun", "corn_shade", 12),
+                           ("f_arm_shirt", "shirt_sun", "shirt_shade", 5), ("f_arm_skin", "skin_sun", "skin_shade", 4)):
+        toon(_n, P[_a], P[_b], _g)
+    materials["f_shirt"]["inputs"]["hi"] = 1.0
+    materials["f_arm_shirt"]["inputs"]["hi"] = 1.0
+    pure("f_hair", P["hair"])
+    pure("f_eye", P["eye"])
+    FARMER_NODES = ["f_shirt", "f_pants", "f_skin", "f_hat", "f_hat_dark", "f_tray", "f_rim", "f_corn", "f_hair", "f_eye"]
+    ARM_NODES = ["f_arm_shirt", "f_arm_skin"]
+
+    def seg(m, a, b, wa, wb, z):
+        """Tapered limb segment from a=(x, y) to b=(x, y), widths wa -> wb, flat at depth z."""
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        ln = math.hypot(dx, dy) + 1e-9
+        px, py = -dy / ln, dx / ln
+        poly(m, [(a[0] + px * wa, a[1] + py * wa, z), (a[0] - px * wa, a[1] - py * wa, z),
+                 (b[0] - px * wb, b[1] - py * wb, z), (b[0] + px * wb, b[1] + py * wb, z)])
+
+    # feet (bare, pointing left) and calves below rolled-up pants
+    for fx in (-0.08, 0.08):
+        disc("f_skin", fx - 0.05, 0.03, -0.02, 0.09, 0.035, 10)
+        seg("f_skin", (fx, 0.05), (fx, 0.36), 0.04, 0.045, -0.02)
+    # rolled pants: two legs plus the turned-up cuffs
+    seg("f_pants", (-0.08, 0.32), (-0.07, 0.92), 0.065, 0.085, -0.015)
+    seg("f_pants", (0.08, 0.32), (0.07, 0.92), 0.065, 0.085, -0.015)
+    for fx in (-0.08, 0.08):
+        poly("f_pants", [(fx - 0.075, 0.3, -0.012), (fx + 0.075, 0.3, -0.012), (fx + 0.075, 0.38, -0.012), (fx - 0.075, 0.38, -0.012)])
+    # loose white shirt, untucked, with a little V at the collar
+    poly("f_shirt", [(x, y, 0.0) for x, y in [(-0.19, 0.84), (0.19, 0.84), (0.21, 1.3), (0.16, 1.42), (-0.16, 1.42), (-0.21, 1.3)]])
+    tri("f_skin", (-0.05, 1.42, 0.004), (0.05, 1.42, 0.004), (0.0, 1.33, 0.004))
+    # neck and head (face turned a little left), ear, eye
+    seg("f_skin", (0.0, 1.4), (0.0, 1.5), 0.05, 0.05, -0.002)
+    disc("f_skin", -0.015, 1.57, 0.001, 0.095, 0.11, 14)
+    disc("f_skin", 0.07, 1.56, 0.0, 0.022, 0.03, 8)          # ear
+    disc("f_hair", 0.055, 1.61, -0.001, 0.07, 0.05, 10)      # hair showing under the hat at the back
+    disc("f_eye", -0.06, 1.575, 0.006, 0.011, 0.013, 6)
+    # salakot: wide shallow cone, dark underside, weave rings on top
+    disc("f_hat_dark", 0.0, 1.62, 0.008, 0.42, 0.06, 20)
+    poly("f_hat", [(-0.43, 1.625, 0.01), (0.43, 1.625, 0.01), (0.0, 1.86, 0.01)])
+    for u in (0.3, 0.55, 0.8):
+        y = 1.625 + 0.235 * (1 - u)
+        w = 0.43 * u
+        seg("f_hat_dark", (-w, y - 0.004), (w, y - 0.004), 0.006, 0.006, 0.011)
+    disc("f_hat_dark", 0.0, 1.862, 0.012, 0.03, 0.02, 8)     # little knob on top
+    # tray arm (his left, screen right): sleeve, forearm, hand on the bilao rim
+    seg("f_shirt", (0.18, 1.38), (0.25, 1.12), 0.06, 0.055, 0.02)
+    seg("f_skin", (0.25, 1.12), (0.1, 1.03), 0.04, 0.035, 0.03)
+    # bilao (round woven tray) at his hip, with a heap of yellow corn
+    disc("f_rim", 0.1, 1.03, 0.05, 0.3, 0.085, 22)
+    disc("f_tray", 0.1, 1.04, 0.055, 0.27, 0.065, 22)
+    disc("f_corn", 0.1, 1.065, 0.06, 0.16, 0.035, 14)
+    disc("f_skin", -0.13, 1.035, 0.065, 0.038, 0.032, 8)     # hand gripping the far rim
+
+    # throwing arm, built around its shoulder (node origin = shoulder): reaches forward-down to the left
+    seg("f_arm_shirt", (0.0, 0.0), (-0.1, -0.24), 0.06, 0.055, 0.025)
+    seg("f_arm_skin", (-0.1, -0.24), (-0.27, -0.33), 0.04, 0.035, 0.03)
+    disc("f_arm_skin", -0.3, -0.345, 0.032, 0.045, 0.035, 8)  # open hand
+
 # ------------------------------------------------------------------ lights and camera
 nodes.append({"name": "sun", "type": "light", "shape": "sun", "translation": FARM_STYLE["sun_translation"],
               "target": [0, 0, 0], "energy": FARM_STYLE["sun_energy"], "angle": 0.01})
@@ -585,6 +665,8 @@ with open(_scene_path) as fh:
     _scene = json.load(fh)
 _chick_pos = {"m_c%d_%s" % (i, part): [CHICKENS[i][0], 0.0, CHICKENS[i][1]]
               for i, parts in CHICK_PARTS.items() for part in parts}
+_chick_pos.update({"m_" + n: list(FARMER) for n in FARMER_NODES})
+_chick_pos.update({"m_" + n: [FARMER[0] + SHOULDER[0], FARMER[1] + SHOULDER[1], FARMER[2]] for n in ARM_NODES})
 for _n in _scene["nodes"]:
     if _n.get("type") == "mesh" and _n.get("materials", [None])[0] in NO_SHADOW:
         _n["visible_shadow"] = False
