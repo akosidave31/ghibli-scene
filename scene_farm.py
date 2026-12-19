@@ -500,15 +500,18 @@ CHICK_SCALE = 1.2
 
 
 def chicken(i, facing, rooster, rng):
+    """Body group (pivot at the feet) and head group (pivot at the neck base) as separate nodes,
+    so the head can bend down to peck while the body only leans."""
     s = CHICK_SCALE * (1.2 if rooster else 1.0) * rng.uniform(0.93, 1.05)
-    parts = {}
+    parts, heads = {}, {}
+    NB = (0.08, 0.24)                    # neck base, in the unscaled chicken drawing
 
-    def m(part):
-        name = "c%d_%s" % (i, part)
+    def m(part, head=False):
+        name = "c%d_%s%s" % (i, part, "_h" if head else "")
         if name not in materials:
             materials[name] = {"program": materials["chk_" + part]["program"],
                                "inputs": dict(materials["chk_" + part]["inputs"])}
-        parts[part] = name
+        (heads if head else parts)[part] = name
         return name
 
     def X(x):
@@ -516,6 +519,12 @@ def chicken(i, facing, rooster, rng):
 
     def Y(y):
         return y * s
+
+    def HX(x):
+        return facing * (x - NB[0]) * s
+
+    def HY(y):
+        return (y - NB[1]) * s
 
     body = m("roo" if rooster else "hen")
     dark = m("tail" if rooster else "hen_dark")
@@ -540,18 +549,18 @@ def chicken(i, facing, rooster, rng):
     disc(body, X(0.0), Y(0.2), 0.0, 0.17 * s, 0.12 * s, 16)
     disc(body, X(0.08), Y(0.23), 0.002, 0.09 * s, 0.09 * s, 12)
     disc(dark if not rooster else m("hen_dark"), X(-0.03), Y(0.2), 0.01, 0.1 * s, 0.06 * s, 12)
-    # neck and head (rooster: golden hackle)
-    neck = m("hackle") if rooster else body
-    disc(neck, X(0.11), Y(0.31), 0.004, 0.055 * s, 0.09 * s, 12)
-    disc(neck, X(0.14), Y(0.4), 0.006, 0.048 * s, 0.045 * s, 12)
-    comb = m("comb")
+    # head group: neck, head, comb, wattle, beak, eye (built around the neck base)
+    neck = m("hackle" if rooster else "hen", head=True)
+    disc(neck, HX(0.11), HY(0.31), 0.004, 0.055 * s, 0.09 * s, 12)
+    disc(neck, HX(0.14), HY(0.4), 0.006, 0.048 * s, 0.045 * s, 12)
+    comb = m("comb", head=True)
     for cx, cr in ((0.12, 0.018), (0.145, 0.024), (0.17, 0.018)) if rooster else ((0.145, 0.016),):
-        disc(comb, X(cx), Y(0.445), 0.007, cr * s, cr * s * 1.2, 8)
-    disc(comb, X(0.17), Y(0.36), 0.008, (0.02 if rooster else 0.012) * s, (0.03 if rooster else 0.016) * s, 8)
-    beak = m("beak")
-    tri(beak, (X(0.18), Y(0.415), 0.01), (X(0.18), Y(0.39), 0.01), (X(0.215), Y(0.398), 0.01))
-    disc(m("eye"), X(0.15), Y(0.41), 0.014, 0.009 * s, 0.009 * s, 6)
-    return parts
+        disc(comb, HX(cx), HY(0.445), 0.007, cr * s, cr * s * 1.2, 8)
+    disc(comb, HX(0.17), HY(0.36), 0.008, (0.02 if rooster else 0.012) * s, (0.03 if rooster else 0.016) * s, 8)
+    beak = m("beak", head=True)
+    tri(beak, (HX(0.18), HY(0.415), 0.01), (HX(0.18), HY(0.39), 0.01), (HX(0.215), HY(0.398), 0.01))
+    disc(m("eye", head=True), HX(0.15), HY(0.41), 0.014, 0.009 * s, 0.009 * s, 6)
+    return parts, heads, (facing * NB[0] * s, NB[1] * s), s
 
 
 CHICK_PARTS = {}
@@ -616,8 +625,8 @@ if FEATURES["farmer"]:
         seg("f_hat_dark", (-w, y - 0.004), (w, y - 0.004), 0.006, 0.006, 0.011)
     disc("f_hat_dark", 0.0, 1.862, 0.012, 0.03, 0.02, 8)     # little knob on top
     # tray arm (his left, screen right): sleeve, forearm, hand on the bilao rim
-    seg("f_shirt", (0.18, 1.38), (0.25, 1.12), 0.06, 0.055, 0.02)
-    seg("f_skin", (0.25, 1.12), (0.1, 1.03), 0.04, 0.035, 0.03)
+    seg("f_shirt", (0.18, 1.38), (0.25, 1.12), 0.075, 0.065, 0.02)
+    seg("f_skin", (0.25, 1.12), (0.1, 1.03), 0.05, 0.042, 0.03)
     # bilao (round woven tray) at his hip, with a heap of yellow corn
     disc("f_rim", 0.1, 1.03, 0.05, 0.3, 0.085, 22)
     disc("f_tray", 0.1, 1.04, 0.055, 0.27, 0.065, 22)
@@ -625,9 +634,9 @@ if FEATURES["farmer"]:
     disc("f_skin", -0.13, 1.035, 0.065, 0.038, 0.032, 8)     # hand gripping the far rim
 
     # throwing arm, built around its shoulder (node origin = shoulder): reaches forward-down to the left
-    seg("f_arm_shirt", (0.0, 0.0), (-0.1, -0.24), 0.06, 0.055, 0.025)
-    seg("f_arm_skin", (-0.1, -0.24), (-0.27, -0.33), 0.04, 0.035, 0.03)
-    disc("f_arm_skin", -0.3, -0.345, 0.032, 0.045, 0.035, 8)  # open hand
+    seg("f_arm_shirt", (0.0, 0.0), (-0.1, -0.24), 0.075, 0.065, 0.025)
+    seg("f_arm_skin", (-0.1, -0.24), (-0.27, -0.33), 0.05, 0.042, 0.03)
+    disc("f_arm_skin", -0.3, -0.345, 0.032, 0.055, 0.045, 8)  # open hand
 
 # ------------------------------------------------------------------ the throw: arm swing + flying corn
 # Arm angle (degrees, around the shoulder; + swings the hand toward the bilao, - flings it out left).
@@ -660,9 +669,9 @@ if FEATURES["farmer"]:
         for k in range(6):
             name = "corn%d" % (j * 6 + k)
             toon(name, P["corn_sun"], P["corn_shade"], 12)
-            for _ in range(9):     # a loose handful around the node origin
-                gx, gz = rng_corn.uniform(-0.18, 0.18), rng_corn.uniform(-0.12, 0.12)
-                disc(name, gx, 0.012, gz, 0.014, 0.014, 6)
+            for _ in range(14):    # a loose handful around the node origin
+                gx, gz = rng_corn.uniform(-0.25, 0.25), rng_corn.uniform(-0.18, 0.18)
+                disc(name, gx, 0.018, gz, 0.022, 0.022, 6)
             target = np.array([rng_corn.uniform(-2.0, -0.3), 0.0, rng_corn.uniform(-1.0, 1.0)])
             CORN.append((name, tr, p0, target, rng_corn.uniform(0.5, 0.75), rng_corn.uniform(0.3, 0.55)))
     NO_SHADOW = NO_SHADOW + tuple(c[0] for c in CORN)
@@ -721,6 +730,137 @@ if FEATURES["farmer"]:
         track("m_" + name, "translation", _pos)
         track("m_" + name, "scale", _scl)
 
+# ------------------------------------------------------------------ chickens: hurry to the corn and peck
+# Each chicken waits (with an occasional peck), then when a throw lands it hurries to the nearest
+# handful in front of it (they never turn around), stops with its beak over the corn and pecks fast.
+# Body leans forward when running or pecking; the head bends down about 75 degrees for each peck.
+CROW = (4.3, 5.1)          # the rooster stretches up to crow between the two throws
+
+
+def smooth01(u):
+    u = min(1.0, max(0.0, u))
+    return u * u * (3 - 2 * u)
+
+
+def peck_shape(t, pecks):
+    v = 0.0
+    for p in pecks:
+        u = t - p
+        if 0.0 <= u < 0.1:
+            v = max(v, smooth01(u / 0.1))
+        elif 0.1 <= u < 0.16:
+            v = 1.0
+        elif 0.16 <= u < 0.28:
+            v = max(v, 1.0 - smooth01((u - 0.16) / 0.12))
+    return v
+
+
+def plan_chicken(x0, z0, f, rooster, sc, rng):
+    """Waypoints (t, x, z), running intervals and peck start times for one chicken."""
+    wps, moves = [(0.0, x0, z0)], []
+    cur, t_free = (x0, z0), 0.0
+    for tr in RELEASES:
+        batch = [c for c in CORN if c[1] == tr]
+        if not batch:
+            continue
+        land = max(c[1] + c[4] for c in batch)
+        t_go = max(land + 0.15 + (0.0 if rooster else rng.uniform(0.0, 0.45)), t_free + 0.2)
+        ahead = [c[3] for c in batch if (c[3][0] - cur[0]) * f > 0.05]
+        if not ahead:
+            continue
+        p = min(ahead, key=lambda q: math.hypot(q[0] - cur[0], q[2] - cur[1]))
+        stop = (p[0] - f * 0.3 * sc, p[2] + rng.uniform(-0.12, 0.12))
+        dist = math.hypot(stop[0] - cur[0], stop[1] - cur[1])
+        if dist < 0.12:
+            continue
+        dur = max(0.45, dist / 1.1)
+        wps += [(t_go, cur[0], cur[1]), (t_go + dur, stop[0], stop[1])]
+        moves.append((t_go, t_go + dur))
+        cur, t_free = stop, t_go + dur
+    pecks, t = [], rng.uniform(0.2, 0.9)
+    while t < DUR - 0.3:
+        busy = [mv for mv in moves if mv[0] - 0.3 <= t <= mv[1]]
+        if busy:
+            t = busy[0][1] + 0.05
+            continue
+        if rooster and CROW[0] - 0.3 <= t <= CROW[1]:
+            t = CROW[1] + 0.1
+            continue
+        pecks.append(t)
+        eager = t > RELEASES[0] + 0.7          # corn is down: peck fast
+        t += 0.28 + (rng.uniform(0.25, 0.55) if eager else rng.uniform(0.8, 1.7))
+    return wps, moves, pecks
+
+
+def chicken_state(t, plan, rooster, sc, phase):
+    """(x, z, bob, body lean deg, head bend deg) at time t."""
+    wps, moves, pecks = plan
+    x, z = wps[0][1], wps[0][2]
+    for (ta, xa, za), (tb, xb, zb) in zip(wps, wps[1:]):
+        if t >= tb:
+            x, z = xb, zb
+        elif t > ta:
+            u = smooth01((t - ta) / (tb - ta))
+            x, z = xa + (xb - xa) * u, za + (zb - za) * u
+            break
+        else:
+            break
+    run = 0.0
+    for a, b in moves:
+        if a <= t <= b:
+            run = min(smooth01((t - a) / 0.15), smooth01((b - t) / 0.15))
+    bob = 0.025 * sc * abs(math.sin(math.pi * 7.0 * t)) * run
+    pk = peck_shape(t, pecks)
+    body = 20.0 * pk + 10.0 * run
+    head = 75.0 * pk + 6.0 * math.sin(math.tau * 0.6 * t + phase) * (1 - pk) * (1 - run)
+    if rooster:
+        cr = min(smooth01((t - CROW[0]) / 0.25), smooth01((CROW[1] - t) / 0.25))
+        body -= 12.0 * cr                   # lean back
+        head -= 40.0 * cr                   # head up to crow
+    return x, z, bob, body, head
+
+
+def chicken_tracks(st, f, nb, parts, heads):
+    def at(t):
+        return st[min(len(st) - 1, int(round(t * FPS)))]
+
+    def quat(deg):
+        a = -f * math.radians(deg)          # + deg tips the chicken toward the way it faces
+        return (0.0, 0.0, math.sin(a / 2), math.cos(a / 2))
+
+    def body_T(t):
+        x, z, bob, b, h = at(t)
+        return (x, bob, z)
+
+    def body_R(t):
+        return quat(at(t)[3])
+
+    def head_T(t):                          # neck base rides on the leaning body
+        x, z, bob, b, h = at(t)
+        a = -f * math.radians(b)
+        return (x + nb[0] * math.cos(a) - nb[1] * math.sin(a), bob + nb[0] * math.sin(a) + nb[1] * math.cos(a), z)
+
+    def head_R(t):
+        x, z, bob, b, h = at(t)
+        return quat(b + h)
+
+    for name in parts.values():
+        track("m_" + name, "translation", body_T)
+        track("m_" + name, "rotation", body_R)
+    for name in heads.values():
+        track("m_" + name, "translation", head_T)
+        track("m_" + name, "rotation", head_R)
+
+
+if FEATURES["chickens"]:
+    rng_plan = random.Random(408)
+    for i, (cx, cz, f, rooster) in enumerate(CHICKENS):
+        parts, heads, nb, sc = CHICK_PARTS[i]
+        plan = plan_chicken(cx, cz, f, rooster, sc, rng_plan)
+        phase = rng_plan.uniform(0, math.tau)
+        st = [chicken_state(t, plan, rooster, sc, phase) for t in times]
+        chicken_tracks(st, f, nb, parts, heads)
+
 # ------------------------------------------------------------------ write scene
 write_scene(OUT, GEO, programs, materials, buffers, geometry, nodes, tracks, DUR, FPS, [1280, 720])
 
@@ -728,8 +868,12 @@ write_scene(OUT, GEO, programs, materials, buffers, geometry, nodes, tracks, DUR
 _scene_path = os.path.join(OUT, "ghibli.json")
 with open(_scene_path) as fh:
     _scene = json.load(fh)
-_chick_pos = {"m_c%d_%s" % (i, part): [CHICKENS[i][0], 0.0, CHICKENS[i][1]]
-              for i, parts in CHICK_PARTS.items() for part in parts}
+_chick_pos = {}
+for i, (parts, heads, nb, sc) in CHICK_PARTS.items():
+    for name in parts.values():
+        _chick_pos["m_" + name] = [CHICKENS[i][0], 0.0, CHICKENS[i][1]]
+    for name in heads.values():
+        _chick_pos["m_" + name] = [CHICKENS[i][0] + nb[0], nb[1], CHICKENS[i][1]]
 _chick_pos.update({"m_" + n: list(FARMER) for n in FARMER_NODES})
 _chick_pos.update({"m_" + n: [FARMER[0] + SHOULDER[0], FARMER[1] + SHOULDER[1], FARMER[2]] for n in ARM_NODES})
 for _n in _scene["nodes"]:
