@@ -102,20 +102,48 @@ CAM = np.array([0, 3.0, 15.0])
 import json, os, subprocess, wave
 
 
-def paint_image(src, dst, size=4):
-    """Soft oil-paint pass on one image (OpenCV xphoto, Colab only)."""
+def _look_maps(h, w, vig=0.22):
+    import numpy as np
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    d = (np.sqrt((xx / w) ** 2 + (yy / h) ** 2) / np.float32(np.sqrt(2)))[..., None]
+    warm, cool = np.array([0.92, 1.0, 1.08], np.float32), np.array([1.06, 1.0, 0.94], np.float32)   # BGR
+    v = 1 - vig * np.clip(((xx / w - 0.5) ** 2 + (yy / h - 0.5) ** 2) / 0.5, 0, 1) ** 1.5
+    return ((warm * (1 - d) + cool * d) * v[..., None]).astype(np.float32)
+
+
+def look_pass(img, maps):
+    """Ghibli light and colour: highlight glow, light wash + vignette, teal shadows / cream highlights, soft edges."""
     import cv2
-    img = cv2.imread(src)
-    cv2.imwrite(dst, cv2.xphoto.oilPainting(img, size, 1))
+    import numpy as np
+    im = img.astype(np.float32) / 255.0
+    hi = np.clip((im - 0.6) / 0.4, 0, 1)
+    im = 1 - (1 - im) * (1 - 0.35 * cv2.GaussianBlur(hi, (0, 0), 14))
+    im = np.clip(im * maps, 0, 1)
+    lum = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY)[..., None]
+    sh, hl = np.array([0.42, 0.36, 0.22], np.float32), np.array([0.82, 0.95, 1.0], np.float32)
+    im = im + (sh - im) * 0.14 * (1 - lum) ** 2
+    im = np.clip(im + (hl - im) * 0.14 * lum ** 2, 0, 1)
+    im = cv2.addWeighted(im, 0.6, cv2.GaussianBlur(im, (0, 0), 1.2), 0.4, 0)
+    return (np.clip(im, 0, 1) * 255).astype(np.uint8)
 
 
-def paint_video(src, dst, size=4):
+def paint_image(src, dst, size=4, look=False):
+    """Soft oil-paint pass (and optional look pass) on one image (OpenCV xphoto, Colab only)."""
+    import cv2
+    img = cv2.xphoto.oilPainting(cv2.imread(src), size, 1)
+    if look:
+        img = look_pass(img, _look_maps(*img.shape[:2]))
+    cv2.imwrite(dst, img)
+
+
+def paint_video(src, dst, size=4, look=False):
     """Soft oil-paint pass on every frame of a video, re-encoded with ffmpeg (Colab only)."""
     import cv2
     cap = cv2.VideoCapture(src)
     w, h = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
     fps = cap.get(cv2.CAP_PROP_FPS) or 24
     total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    maps = _look_maps(h, w) if look else None
     ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24",
                            "-s", f"{w}x{h}", "-r", str(fps), "-i", "-", "-c:v", "libx264",
                            "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", dst], stdin=subprocess.PIPE)
@@ -124,7 +152,10 @@ def paint_video(src, dst, size=4):
         ok, frame = cap.read()
         if not ok:
             break
-        ff.stdin.write(cv2.xphoto.oilPainting(frame, size, 1).tobytes())
+        out = cv2.xphoto.oilPainting(frame, size, 1)
+        if look:
+            out = look_pass(out, maps)
+        ff.stdin.write(out.tobytes())
         i += 1
         if i % 24 == 0:
             print(f"paint {i}/{total}", flush=True)
@@ -158,7 +189,7 @@ def write_scene(OUT, GEO, programs, materials, buffers, geometry, nodes, tracks,
     print("scene written", flush=True)
 
 
-def render_scene(VORK, OUT, profile="std/final", resolution=None, at=None, out_file=None, paint=0):
+def render_scene(VORK, OUT, profile="std/final", resolution=None, at=None, out_file=None, paint=0, look=False):
     """Run vork render. Returns the output video path."""
     scene_json = os.path.join(OUT, "ghibli.json")
     if at:  # STILL quick-render branch
@@ -166,7 +197,7 @@ def render_scene(VORK, OUT, profile="std/final", resolution=None, at=None, out_f
         subprocess.run([VORK, "render", scene_json, "--profile", profile, "--at", at,
                         "--set", f"resolution={resolution}", "--out", out], check=True)
         if paint:
-            paint_image(out, out, paint)
+            paint_image(out, out, paint, look)
         print("STILL DONE", flush=True)
         raise SystemExit(0)
 
@@ -175,7 +206,7 @@ def render_scene(VORK, OUT, profile="std/final", resolution=None, at=None, out_f
     if paint:
         raw = os.path.join(OUT, "ghibli_raw.mp4")
         subprocess.run([VORK, "render", scene_json, "--profile", profile, "--out", raw], check=True)
-        paint_video(raw, out, paint)
+        paint_video(raw, out, paint, look)
     else:
         subprocess.run([VORK, "render", scene_json, "--profile", profile, "--out", out], check=True)
     return out

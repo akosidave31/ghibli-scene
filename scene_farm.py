@@ -77,6 +77,7 @@ FARM_STYLE = {
     "sun_energy": 5.0,
     "sky_energy": 1.0,
     "paint": 4,
+    "look": True,
 }
 NO_SHADOW = ("hill_mid", "hill_right", "mtn_near", "mtn_far", "mtn_farthest", "mist", "mist_low", "mist_far", "mist_far_low",
              "grass_a", "grass_b",
@@ -917,8 +918,8 @@ if not VORK:
     print("Scene generated. Rendering skipped: VORK_BIN is not set.", flush=True)
     raise SystemExit(0)
 if STILL:
-    render_scene(VORK, OUT, profile="std/final", resolution="960x540", at=STILL, out_file="/content/still.png", paint=FARM_STYLE["paint"])
+    render_scene(VORK, OUT, profile="std/final", resolution="960x540", at=STILL, out_file="/content/still.png", paint=FARM_STYLE["paint"], look=FARM_STYLE["look"])
     raise SystemExit(0)
 
-silent_mp4 = render_scene(VORK, OUT, profile="std/final", paint=FARM_STYLE["paint"])
+silent_mp4 = render_scene(VORK, OUT, profile="std/final", paint=FARM_STYLE["paint"], look=FARM_STYLE["look"])
 print("Full render done (no sound yet):", silent_mp4, flush=True)
