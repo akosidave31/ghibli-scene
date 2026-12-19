@@ -1,5 +1,18 @@
-"""Jungle river scene for vork: writes /content/frame/jungle.json (10 s, 24 fps)."""
-import json, math, random, os
+"""Jungle river (shot 4 environment), rebuilt to match refs/jungle_concept.webp.
+
+Layout (see ART.md "Jungle river"):
+  - flat ground at y = 0, river surface at y = 0.03 curving away upstream (toward -z)
+  - camera low on the left shore looking upstream, slightly tilted up
+  - huge mossy trunk filling the left third, slim trunk at the right edge
+  - foliage walls on both banks, canopy closing the top with one glowing gap
+  - far jungle masses so the river disappears into green mist
+
+Run modes (same as ghibli.py):
+  no VORK_BIN  -> write scene, skip render
+  STILL=<sec>  -> render a still to /content/still.png
+  otherwise    -> full render + ambience sound + merge to jungle.mp4
+"""
+import math, random, os
 import numpy as np
 from style import C, PALETTE, STYLE, PROGRAMS
 
@@ -9,641 +22,400 @@ from kit import (
     materials, buffers, geometry, nodes, M,
     write_scene, render_scene, tone, smooth, add_sound, write_wav, merge_audio_video,
 )
+import kit
 
-# Random generators - one per section with its own seed
-rng_ground = random.Random(300)
-rng_river = random.Random(301)
-rng_banks = random.Random(302)
-rng_trees = random.Random(303)
-rng_foliage = random.Random(304)
+# ------------------------------------------------------------------ random streams (one per section)
+rng_banks   = random.Random(302)
+rng_rocks   = random.Random(306)
+rng_trees   = random.Random(303)
+rng_walls   = random.Random(304)
+rng_canopy  = random.Random(307)
+rng_far     = random.Random(308)
 rng_details = random.Random(305)
 
 OUT = os.path.expanduser("~/ghibli-scene/output")
 GEO = os.path.join(OUT, "geo")
 os.makedirs(GEO, exist_ok=True)
-FPS = 24
-DUR = 10
+FPS, DUR = 24, 10
 
-# ------------------------------------------------------------------ Feature toggles (layout step: only trees and canopy)
+# ------------------------------------------------------------------ feature toggles
 FEATURES = {
-    "trees": True,
-    "vines": False,
-    "foreground_foliage": False,
-    "flowers": False,
-    "canopy": True,
+    "rocks": True,
+    "trunks": True,
+    "walls": True,        # foliage walls along both banks
+    "canopy": True,       # leaf masses closing the top of the frame
+    "far": True,          # distant jungle masses at the end of the river
+    "vines": False,       # later round
+    "ferns": False,       # later round
+    "sunbeams": False,    # later round
 }
 
-# ------------------------------------------------------------------ Jungle palette & style overrides (do not change style.py)
+# ------------------------------------------------------------------ jungle palette (scene overrides; style.py untouched)
+# Colours follow ART.md "Jungle river" (picked from refs/jungle_concept.webp).
 JUNGLE_PALETTE = {
-    # Ground
-    "ground_g1":        "5d8a3e", "ground_g2":         "4a7a35",
-    "ground_path":      "5d8a3e", "ground_shade":      "3a6b30",  # path same as ground to hide it
-    "ground_near":      "2d5a2a",
-    "ground_band_sun":  "7ab84a", "ground_band_shade": "3f6b35",
-    # River water (water program: deep, shallow, sky reflection, sun glint)
-    "river_deep":       "266666", "river_shallow":     "3aa8a8",
-    "river_sky":        "a8d8e8", "river_glint":       "ffd878",
-    # River banks - natural sloped banks with irregular waterline
-    "bank_mud_sun":     "4a3a2a", "bank_mud_shade":    "2a1e16",  # dark wet mud brown at waterline
-    "bank_moss_sun":    "5a7a4a", "bank_moss_shade":   "3a5a2a",  # mossy green higher up
-    "bank_rock_sun":    "4a5a4a", "bank_rock_shade":   "2a3a2a",  # dark grey-green rock
-    "bank_rock_moss":   "5a7a4a", "bank_rock_moss_shade": "3a5a2a",  # mossy top on rocks
-    # Jungle foliage
-    "jungle_leaf_sun":  "6a9c3a", "jungle_leaf_shade": "3a5a2a",
-    "jungle_leafHi_sun": "8bc34a", "jungle_leafHi_shade": "5a8c3a",
-    "jungle_leafDeep_sun": "2a4a2a", "jungle_leafDeep_shade": "1a3a1a",
-    "jungle_bark_sun":  "6b4a3a", "jungle_bark_shade": "3a2a22",
-    "jungle_vine_sun":  "4a7a3a", "jungle_vine_shade": "2a4a2a",
-    "jungle_fg_sun":    "5a8c3a", "jungle_fg_shade":   "3a5a2a",
-    # Flower accents
-    "jungle_white":     "fff8e8", "jungle_yellow":     "ffd23f", "jungle_pink":  "eda0a0",
-    # Sky environment overrides
-    "sky_top":          "1a4a5a", "sky_low":           "a8d8c8", "sky_white": "fffaf0", "sky_shade": "8abcc8",
+    # ground (path colour = ground colour, so the valley path stays hidden)
+    "ground_g1": "3e6b34", "ground_g2": "31582c", "ground_path": "3e6b34",
+    "ground_shade": "1f3b2c", "ground_near": "2e5a2e",
+    "ground_band_sun": "4f7d3d", "ground_band_shade": "2f5530",
+    # water
+    "river_deep": "1f6f6a", "river_shallow": "3aa596", "river_sky": "c9e3b8", "river_glint": "f2e7a0",
+    # banks and rocks
+    "bank_mud_sun": "5a4a30", "bank_mud_shade": "2e2618",
+    "bank_moss_sun": "56783a", "bank_moss_shade": "2a4228",
+    "rock_sun": "6f7058", "rock_shade": "33372c",
+    "moss_sun": "8a9c44", "moss_shade": "4a5a2a",
+    # trees and foliage
+    "bark_sun": "9a8a52", "bark_shade": "3c3a26",
+    "leaf_sun": "3f7d3d", "leaf_shade": "1d3b33",
+    "leafHi_sun": "b8d25a", "leafHi_shade": "4f7d3d",
+    "leafDeep_sun": "2a5a40", "leafDeep_shade": "16302a",
+    # distant jungle (pale, misty)
+    "far1": "6f9c7e", "far2": "86b494", "far3": "9fc7a8",
+    # sky: only seen through the canopy gap, so a warm glowing green-gold
+    "sky_top": "cfe3a4", "sky_low": "eef0c4", "sky_white": "fffbe6", "sky_shade": "b4cf9c",
 }
-
 JUNGLE_STYLE = {
-    "sun_translation": [-10, 3, 6],   # lower, warmer sun
-    "sun_energy": 3.5,                 # lower energy
+    "sun_translation": [-8.0, 20.0, 8.0],     # high, a little left and behind the camera: lights leaf tops, trunk, water
+    "sun_energy": 3.5,
+    "sky_energy": 1.0,                         # keeps the gap in the canopy bright
 }
+NO_SHADOW = ("j_leaf", "j_leafHi", "j_leafDeep", "far1", "far2", "far3")   # leaves don't cast shadows (this round)
+P = JUNGLE_PALETTE
 
-# ------------------------------------------------------------------ Camera: low near water on left bank, looking upstream
-# CAM at (-6.5, 0.6, 4.0): on left bank, 0.6 high, ~1.5 units from river at t=0
-# TARGET at river center t=0.12 (upstream): river enters bottom centre-right, narrows to vanishing point left of centre
-CAM = np.array([-6.5, 0.6, 4.0])
-TARGET = np.array([-4.8, 0.5, -2.0])
-
-# Build programs from PROGRAMS (a copy, so we can override without changing style.py)
-programs = dict(PROGRAMS)
-
-# Update kit's CAM for front-face culling
-import kit
+# ------------------------------------------------------------------ camera and framing helpers
+CAM = np.array([-0.7, 0.7, 0.0])
+TARGET = np.array([0.3, 1.3, -12.0])          # slight upward tilt: horizon a little below centre
+LENS = 35
+TAN_H = math.tan(math.radians(54.4) / 2)       # 35 mm horizontal half-angle
+TAN_V = TAN_H * 9 / 16
 kit.CAM = CAM
 
-# ------------------------------------------------------------------ Materials
-# Ground (hide stone path by making path colour equal to ground colour)
-toon("ground", JUNGLE_PALETTE["ground_g1"], JUNGLE_PALETTE["ground_shade"], 5)
+_F = (TARGET - CAM) / np.linalg.norm(TARGET - CAM)
+_R = np.cross(_F, [0, 1, 0]); _R /= np.linalg.norm(_R)
+_U = np.cross(_R, _F)
+
+
+def frame_xy(p):
+    """Project a world point to frame coords: x, y in -1..1 inside the frame; also returns depth."""
+    d = np.asarray(p, float) - CAM
+    z = float(d @ _F)
+    if z <= 1e-6:
+        return None
+    return float(d @ _R) / (z * TAN_H), float(d @ _U) / (z * TAN_V), z
+
+
+def at_frame(fx, fy_or_ground, depth):
+    """World point at frame x = fx and the given depth; y is a world height (pass a number)."""
+    p = CAM + _F * depth + _R * (fx * depth * TAN_H)
+    return np.array([p[0], fy_or_ground, p[2]])
+
+
+# The glowing gap in the canopy (upper centre, slightly left), in frame coords.
+GAP = (-0.30, 0.12, 0.42, 1.05)   # x0, x1, y0, y1
+
+
+def hits_gap(p, r):
+    f = frame_xy(p)
+    if f is None:
+        return False
+    fx, fy, z = f
+    rx, ry = r / (z * TAN_H), r / (z * TAN_V)
+    x0, x1, y0, y1 = GAP
+    return fx + rx > x0 and fx - rx < x1 and fy + ry > y0 and fy - ry < y1
+
+
+# ------------------------------------------------------------------ materials
+programs = dict(PROGRAMS)
+
 materials["ground"] = {"program": "ground", "inputs": {
-    "g1": C(JUNGLE_PALETTE["ground_g1"]), "g2": C(JUNGLE_PALETTE["ground_g2"]),
-    "path": C(JUNGLE_PALETTE["ground_path"]), "shade": C(JUNGLE_PALETTE["ground_shade"]),
-    "near": C(JUNGLE_PALETTE["ground_near"]),
-    "band_sun": C(JUNGLE_PALETTE["ground_band_sun"]), "band_shade": C(JUNGLE_PALETTE["ground_band_shade"]),
+    "g1": C(P["ground_g1"]), "g2": C(P["ground_g2"]), "path": C(P["ground_path"]),
+    "shade": C(P["ground_shade"]), "near": C(P["ground_near"]),
+    "band_sun": C(P["ground_band_sun"]), "band_shade": C(P["ground_band_shade"]),
 }}
 
-# River water (water program: deep center, shallow edges, sky reflection, sun glint)
-from style import C as _C
-# Center strip: edge = 0.0 (deep)
-materials["river_deep"] = {"program": "water", "inputs": {
-    "deep": _C(JUNGLE_PALETTE["river_deep"]),
-    "shallow": _C(JUNGLE_PALETTE["river_shallow"]),
-    "sky": _C(JUNGLE_PALETTE["river_sky"]),
-    "glint": _C(JUNGLE_PALETTE["river_glint"]),
-    "edge": 0.0,
-}}
-# Edge strips: edge = 1.0 (shallow)
-materials["river_edge"] = {"program": "water", "inputs": {
-    "deep": _C(JUNGLE_PALETTE["river_deep"]),
-    "shallow": _C(JUNGLE_PALETTE["river_shallow"]),
-    "sky": _C(JUNGLE_PALETTE["river_sky"]),
-    "glint": _C(JUNGLE_PALETTE["river_glint"]),
-    "edge": 1.0,
-}}
+WATER_EDGES = {"river_e0": 0.0, "river_e1": 0.35, "river_e2": 0.65, "river_e3": 1.0}
+for name, e in WATER_EDGES.items():
+    materials[name] = {"program": "water", "inputs": {
+        "deep": C(P["river_deep"]), "shallow": C(P["river_shallow"]),
+        "sky": C(P["river_sky"]), "glint": C(P["river_glint"]), "edge": e}}
 
-# River banks - natural sloped banks with two strips (mud at waterline, moss higher up)
-toon("bank_mud", JUNGLE_PALETTE["bank_mud_sun"], JUNGLE_PALETTE["bank_mud_shade"], 6)
-toon("bank_moss", JUNGLE_PALETTE["bank_moss_sun"], JUNGLE_PALETTE["bank_moss_shade"], 5)
-toon("bank_rock", JUNGLE_PALETTE["bank_rock_sun"], JUNGLE_PALETTE["bank_rock_shade"], 6)
-toon("bank_rock_moss", JUNGLE_PALETTE["bank_rock_moss"], JUNGLE_PALETTE["bank_rock_moss_shade"], 5)
-
-# Jungle foliage materials
-toon("jungle_leaf", JUNGLE_PALETTE["jungle_leaf_sun"], JUNGLE_PALETTE["jungle_leaf_shade"], 3)
-toon("jungle_leafHi", JUNGLE_PALETTE["jungle_leafHi_sun"], JUNGLE_PALETTE["jungle_leafHi_shade"], 4)
-toon("jungle_leafDeep", JUNGLE_PALETTE["jungle_leafDeep_sun"], JUNGLE_PALETTE["jungle_leafDeep_shade"], 3)
-toon("jungle_bark", JUNGLE_PALETTE["jungle_bark_sun"], JUNGLE_PALETTE["jungle_bark_shade"], 9)
-toon("jungle_vine", JUNGLE_PALETTE["jungle_vine_sun"], JUNGLE_PALETTE["jungle_vine_shade"], 3)
-toon("jungle_fg", JUNGLE_PALETTE["jungle_fg_sun"], JUNGLE_PALETTE["jungle_fg_shade"], 4)
-
-# Flower accents
-flat("jungle_white", JUNGLE_PALETTE["jungle_white"])
-flat("jungle_yellow", JUNGLE_PALETTE["jungle_yellow"])
-flat("jungle_pink", JUNGLE_PALETTE["jungle_pink"])
-
-# Sway for foliage
-for n, a in [("jungle_leaf", 0.012), ("jungle_leafHi", 0.012), ("jungle_leafDeep", 0.01),
-             ("jungle_vine", 0.015), ("jungle_fg", 0.015)]:
+toon("bank_mud", P["bank_mud_sun"], P["bank_mud_shade"], 6)
+toon("bank_moss", P["bank_moss_sun"], P["bank_moss_shade"], 5)
+toon("rock", P["rock_sun"], P["rock_shade"], 7)
+toon("moss", P["moss_sun"], P["moss_shade"], 6)
+toon("bark", P["bark_sun"], P["bark_shade"], 8)
+toon("j_leaf", P["leaf_sun"], P["leaf_shade"], 3)
+toon("j_leafHi", P["leafHi_sun"], P["leafHi_shade"], 4)
+toon("j_leafDeep", P["leafDeep_sun"], P["leafDeep_shade"], 3)
+for n, a in [("j_leaf", 0.012), ("j_leafHi", 0.012), ("j_leafDeep", 0.008)]:
     materials[n]["inputs"]["sway"] = a
-
-# Highlight for foliage
-for n in ("jungle_leaf", "jungle_leafHi", "jungle_leafDeep", "jungle_vine", "jungle_fg"):
     materials[n]["inputs"]["hi"] = 1.0
+for n in ("moss", "bank_moss"):
+    materials[n]["inputs"]["hi"] = 1.0
+for i, k in enumerate(("far1", "far2", "far3")):
+    flat("far%d" % (i + 1), P[k])
 
-# ------------------------------------------------------------------ Ground geometry
+# ------------------------------------------------------------------ ground
 geometry["ground"] = {"std": "grid", "size": [160, 160]}
 nodes.append({"name": "ground", "type": "mesh", "geometry": "ground", "materials": ["ground"]})
 
-# ------------------------------------------------------------------ River: winding curve from near camera curving away into distance
-# River path: starts near camera (z ~ 2) on left, curves right and away (negative z)
-# Width: 2.5 to 3.5 units
-# We'll build the river as THREE smooth strips per segment: center (deep), left edge (shallow), right edge (shallow)
-# The water shader uses rest_position.x as distance from center (0 at center, ~1 at edges)
+# ------------------------------------------------------------------ river
+Y_WATER = 0.03
+S0, S1 = -2.0, 36.0       # river runs from just behind the camera to 36 units upstream
 
-def river_centerline(t):
-    """River centerline parameterized by t in [0, 1].
-    Returns (x, z) for the center of the river at parameter t.
-    t=0 near camera (downstream), t=1 far distance (upstream/source)."""
-    # River enters frame at bottom centre-right (x ~ -4), curves LEFTWARD upstream
-    # to vanishing point just left of centre (x ~ -8) at far distance.
-    x = -4.0 - 4.0 * t + 2.0 * math.sin(t * math.pi)  # curves from -4 to -8, with sine wobble
-    z = 2.0 - 30.0 * t - 3.0 * math.sin(t * 2.0)       # goes from +2 to -28, with wobble
-    return x, z
 
-def river_width(t):
-    """River width at parameter t: 2.5 to 3.5 units."""
-    return 2.5 + 1.0 * t  # widens slightly as it goes away
+def river_x(s):
+    """Centre-line x at distance s upstream (world z = -s). Enters right of centre, bends left far away."""
+    return -1.0 + 1.5 * math.exp(-(s - 1.0) / 9.0) + 0.3 * math.sin(s * 0.25)
 
-# Build river surface and banks as polygon strips
-num_segments = 80
-# River: three strips - center (deep), left edge (shallow), right edge (shallow)
-prev_center_left = None
-prev_center_right = None
-prev_left_edge_left = None
-prev_left_edge_right = None
-prev_right_edge_left = None
-prev_right_edge_right = None
 
-# Center strip half-width (deep water), edge strips fill to banks
-center_frac = 0.5  # center strip is inner 50% of half-width
+def river_hw(s):
+    return 1.35 - 0.25 * min(max(s, 0.0) / 30.0, 1.0)
 
-# Bank parameters
-bank_rise = 1.5  # height from waterline to ground level (1.2-1.8 units)
-bank_width = 2.0  # horizontal extent of sloped bank
-y_river = 0.02  # just above ground
 
-# Store bank vertices for rock placement
-left_bank_vertices = []  # (waterline_x, waterline_z, top_x, top_z) per segment
-right_bank_vertices = []
+def river_frame(s):
+    """Centre point and unit normal (pointing to the left bank, -x side) at s."""
+    x, z = river_x(s), -s
+    x2, z2 = river_x(s + 0.05), -(s + 0.05)
+    tx, tz = x2 - x, z2 - z
+    L = math.hypot(tx, tz)
+    tx, tz = tx / L, tz / L
+    nx, nz = tz, -tx          # rotate tangent: points to -x (left bank) when flowing toward -z
+    if nx > 0:
+        nx, nz = -nx, -nz
+    return x, z, nx, nz
 
-for i in range(num_segments + 1):
-    t = i / num_segments
-    cx, cz = river_centerline(t)
-    w = river_width(t) / 2.0  # half-width
 
-    # Perpendicular direction (rotate tangent by 90 degrees)
-    if i < num_segments:
-        cx2, cz2 = river_centerline((i + 0.5) / num_segments)
-    else:
-        cx2, cz2 = river_centerline((i - 0.5) / num_segments)
-    tx = cx2 - cx
-    tz = cz2 - cz
-    length = math.hypot(tx, tz)
-    if length > 0:
-        tx, tz = tx / length, tz / length
-    # Normal (perpendicular): (-tz, tx) points to left of flow
-    nx, nz = -tz, tx
+SEG = 76
+BANDS = [-1.0, -0.75, -0.5, -0.25, 0.0, 0.25, 0.5, 0.75, 1.0]   # across the river, -1 = left shore
+BAND_MAT = {0.875: "river_e3", 0.625: "river_e2", 0.375: "river_e1", 0.125: "river_e0"}
+# bank rows: (offset beyond the water edge, height); first row sits just under the water surface
+BANK_ROWS = [(-0.15, 0.0), (0.45, 0.2), (1.6, 0.0)]
 
-    # River strip edges (three strips: left edge, center, right edge)
-    # Center strip: inner 50% of half-width
-    cw = w * center_frac
-    center_left_x = cx - nx * cw
-    center_left_z = cz - nz * cw
-    center_right_x = cx + nx * cw
-    center_right_z = cz + nz * cw
-    # Left edge strip: from center edge to left bank
-    left_edge_left_x = cx - nx * w
-    left_edge_left_z = cz - nz * w
-    left_edge_right_x = center_left_x
-    left_edge_right_z = center_left_z
-    # Right edge strip: from center edge to right bank
-    right_edge_left_x = center_right_x
-    right_edge_left_z = center_right_z
-    right_edge_right_x = cx + nx * w
-    right_edge_right_z = cz + nz * w
+shore = {"L": [], "R": []}          # (x, z) water-edge points for rocks and walls
+prev = None
+for i in range(SEG + 1):
+    s = S0 + (S1 - S0) * i / SEG
+    cx, cz, nx, nz = river_frame(s)
+    hw = river_hw(s)
+    jitter = {"L": rng_banks.uniform(-0.12, 0.12), "R": rng_banks.uniform(-0.12, 0.12)}
+    across = [(cx - nx * hw * b, cz - nz * hw * b) for b in BANDS]   # b=-1 -> left shore (+n side)
+    banks = {}
+    for side, sgn in (("L", 1.0), ("R", -1.0)):
+        ex, ez = cx + sgn * nx * hw, cz + sgn * nz * hw
+        shore[side].append((ex, ez, s))
+        banks[side] = [(ex + sgn * nx * (o + (jitter[side] if k == 0 else 0)), h,
+                        ez + sgn * nz * (o + (jitter[side] if k == 0 else 0)))
+                       for k, (o, h) in enumerate(BANK_ROWS)]
+    if prev is not None:
+        pa, pb = prev
+        for j in range(len(BANDS) - 1):
+            mid = abs((BANDS[j] + BANDS[j + 1]) / 2)
+            mat = BAND_MAT[min(BAND_MAT, key=lambda m: abs(m - mid))]
+            poly(mat, [(pa[j][0], Y_WATER, pa[j][1]), (pa[j + 1][0], Y_WATER, pa[j + 1][1]),
+                       (across[j + 1][0], Y_WATER, across[j + 1][1]), (across[j][0], Y_WATER, across[j][1])])
+        for side in ("L", "R"):
+            a, b = pb[side], banks[side]
+            for k in range(len(BANK_ROWS) - 1):
+                poly("bank_mud" if k == 0 else "bank_moss", [a[k], a[k + 1], b[k + 1], b[k]])
+    prev = (across, banks)
 
-    # Natural bank waterline with irregular offset (using banks RNG)
-    # Offset waterline in/out by small random amounts so shore wiggles
-    left_offset = rng_banks.uniform(-0.15, 0.15)
-    right_offset = rng_banks.uniform(-0.15, 0.15)
-    left_waterline_x = left_edge_left_x + nx * left_offset
-    left_waterline_z = left_edge_left_z + nz * left_offset
-    right_waterline_x = right_edge_right_x - nx * right_offset
-    right_waterline_z = right_edge_right_z - nz * right_offset
+# ------------------------------------------------------------------ rocks (rounded, mossy, mostly on the left shore near the camera)
+def rock(x, z, r, in_water=False):
+    y = (Y_WATER + r * 0.25) if in_water else r * 0.4
+    disc("rock", x, y, z, r, r * 0.62, 12)
+    disc("moss", x - r * 0.05, y + r * 0.28, z + 0.01, r * 0.8, r * 0.32, 10)
 
-    # Bank top (ground level) - extends outward from waterline
-    left_bank_top_x = left_waterline_x - nx * bank_width
-    left_bank_top_z = left_waterline_z - nz * bank_width
-    right_bank_top_x = right_waterline_x + nx * bank_width
-    right_bank_top_z = right_waterline_z + nz * bank_width
 
-    if i > 0:
-        # Center strip (deep water) - edge = 0.0
-        poly("river_deep",
-             [(prev_center_left[0], y_river, prev_center_left[1]),
-              (prev_center_right[0], y_river, prev_center_right[1]),
-              (center_right_x, y_river, center_right_z),
-              (center_left_x, y_river, center_left_z)])
+if FEATURES["rocks"]:
+    for side, count, s_max, rmax in (("L", 16, 16.0, 0.42), ("R", 7, 20.0, 0.32)):
+        pts = [p for p in shore[side] if 1.5 < p[2] < s_max]
+        sgn = 1.0 if side == "L" else -1.0
+        for _ in range(count):
+            ex, ez, s = rng_rocks.choice(pts)
+            _, _, nx, nz = river_frame(s)
+            out = rng_rocks.uniform(-0.35, 0.6)            # negative = in the water
+            r = rng_rocks.uniform(0.14, rmax) * (1.0 if s < 8 else 0.8)
+            rock(ex + sgn * nx * out, ez + sgn * nz * out, r, in_water=out < 0)
 
-        # Left edge strip (shallow water) - edge = 1.0
-        poly("river_edge",
-             [(prev_left_edge_left[0], y_river, prev_left_edge_left[1]),
-              (prev_left_edge_right[0], y_river, prev_left_edge_right[1]),
-              (left_edge_right_x, y_river, left_edge_right_z),
-              (left_edge_left_x, y_river, left_edge_left_z)])
+# ------------------------------------------------------------------ trunks
+def trunk(x, z, pts, moss_dabs=0, rng=None):
+    """Flat painted trunk at depth z; pts = [(dx, y, half_width), ...] relative to x."""
+    limb([(x + dx, y, w) for dx, y, w in pts], z, "bark")
+    rng = rng or rng_trees
+    for _ in range(moss_dabs):
+        k = rng.randrange(len(pts) - 1)
+        (dx0, y0, w0), (dx1, y1, w1) = pts[k], pts[k + 1]
+        u = rng.random()
+        yy = y0 + (y1 - y0) * u
+        ww = w0 + (w1 - w0) * u
+        disc("moss", x + dx0 + (dx1 - dx0) * u + rng.uniform(-0.6, 0.6) * ww, yy, z + 0.02,
+             ww * rng.uniform(0.25, 0.5), ww * rng.uniform(0.12, 0.25), 9)
 
-        # Right edge strip (shallow water) - edge = 1.0
-        poly("river_edge",
-             [(prev_right_edge_left[0], y_river, prev_right_edge_left[1]),
-              (prev_right_edge_right[0], y_river, prev_right_edge_right[1]),
-              (right_edge_right_x, y_river, right_edge_right_z),
-              (right_edge_left_x, y_river, right_edge_left_z)])
 
-        # Left bank: two sloped strips - mud at waterline, moss higher up
-        # Lower strip: from waterline (y=0.02) up to ~60% of bank height
-        y_mid = y_river + bank_rise * 0.6
-        # Mud strip
-        poly("bank_mud",
-             [(prev_left_waterline_x, y_river, prev_left_waterline_z),
-              (left_waterline_x, y_river, left_waterline_z),
-              (left_waterline_x, y_mid, left_waterline_z),
-              (prev_left_waterline_x, y_mid, prev_left_waterline_z)])
-        # Upper moss strip
-        poly("bank_moss",
-             [(prev_left_waterline_x, y_mid, prev_left_waterline_z),
-              (left_waterline_x, y_mid, left_waterline_z),
-              (left_bank_top_x, y_river + bank_rise, left_bank_top_z),
-              (prev_left_bank_top_x, y_river + bank_rise, prev_left_bank_top_z)])
+def root(x0, y0, z0, x1, z1, w):
+    """A root sloping from the trunk (height y0) down to the ground at (x1, z1)."""
+    poly("bark", [(x0 - w, y0, z0), (x0 + w, y0 - 0.05, z0), (x1 + w * 0.4, 0.0, z1), (x1 - w * 0.4, 0.02, z1)])
 
-        # Right bank: two sloped strips
-        poly("bank_mud",
-             [(prev_right_waterline_x, y_river, prev_right_waterline_z),
-              (right_waterline_x, y_river, right_waterline_z),
-              (right_waterline_x, y_mid, right_waterline_z),
-              (prev_right_waterline_x, y_mid, prev_right_waterline_z)])
-        poly("bank_moss",
-             [(prev_right_waterline_x, y_mid, prev_right_waterline_z),
-              (right_waterline_x, y_mid, right_waterline_z),
-              (right_bank_top_x, y_river + bank_rise, right_bank_top_z),
-              (prev_right_bank_top_x, y_river + bank_rise, prev_right_bank_top_z)])
 
-    # Store for next iteration
-    prev_center_left = (center_left_x, center_left_z)
-    prev_center_right = (center_right_x, center_right_z)
-    prev_left_edge_left = (left_edge_left_x, left_edge_left_z)
-    prev_left_edge_right = (left_edge_right_x, left_edge_right_z)
-    prev_right_edge_left = (right_edge_left_x, right_edge_left_z)
-    prev_right_edge_right = (right_edge_right_x, right_edge_right_z)
-    # Store waterline and bank top for bank strips
-    prev_left_waterline_x = left_waterline_x
-    prev_left_waterline_z = left_waterline_z
-    prev_left_bank_top_x = left_bank_top_x
-    prev_left_bank_top_z = left_bank_top_z
-    prev_right_waterline_x = right_waterline_x
-    prev_right_waterline_z = right_waterline_z
-    prev_right_bank_top_x = right_bank_top_x
-    prev_right_bank_top_z = right_bank_top_z
+if FEATURES["trunks"]:
+    # Huge trunk: left third of the frame (frame x about -0.97 .. -0.35 at camera height), 3.4 units ahead.
+    hp = at_frame(-0.74, 0.0, 3.4)
+    HX, HZ = float(hp[0]), float(hp[2])
+    trunk(HX, HZ, [(0.0, 0.0, 0.62), (0.04, 0.8, 0.5), (0.10, 2.2, 0.45), (0.06, 4.5, 0.4), (-0.10, 7.5, 0.33)],
+          moss_dabs=22)
+    for ex, ez, w in ((1.25, 0.55, 0.16), (0.85, 0.95, 0.14), (-0.55, 0.6, 0.15), (0.45, 1.25, 0.11)):
+        root(HX + 0.25 * (1 if ex > 0 else -1), 0.62, HZ + 0.02, HX + ex, HZ + ez, w)
+    # Leaning trunk behind it, rising toward the upper middle (the diagonal in the concept art).
+    lp = at_frame(-0.55, 0.0, 9.0)
+    trunk(float(lp[0]), float(lp[2]), [(0.0, 0.0, 0.34), (0.5, 1.5, 0.27), (1.4, 3.5, 0.2), (2.6, 6.0, 0.14),
+                                       (3.6, 8.5, 0.09)], moss_dabs=8)
+    # Slim trunk on the right bank, framing the right edge.
+    # walk up the right bank until the bank (0.6 beyond the water) reaches frame x = 0.82
+    s_slim = 3.0
+    while True:
+        rx_, rz_, rnx, rnz = river_frame(s_slim)
+        sx = rx_ - rnx * (river_hw(s_slim) + 0.6)
+        sz = rz_ - rnz * (river_hw(s_slim) + 0.6)
+        if frame_xy((sx, 0.0, sz))[0] < 0.82 or s_slim > 12:
+            break
+        s_slim += 0.1
+    trunk(sx, sz, [(0.0, 0.0, 0.26), (0.02, 1.2, 0.2), (-0.05, 4.0, 0.17), (0.05, 8.0, 0.12)], moss_dabs=6)
 
-    # Store for rock placement (every 4th segment = ~20 segments for 80)
-    if i % 4 == 0 and i > 0:
-        left_bank_vertices.append((left_waterline_x, left_waterline_z, left_bank_top_x, left_bank_top_z))
-        right_bank_vertices.append((right_waterline_x, right_waterline_z, right_bank_top_x, right_bank_top_z))
+# ------------------------------------------------------------------ foliage walls along both banks
+LEAF_MATS = ("j_leafDeep", "j_leaf", "j_leaf", "j_leafHi")
 
-# ------------------------------------------------------------------ Low rounded rocks along both shores
-# 12-20 rocks per bank, some half in water, dark grey-green with mossy top
-# Use the stored bank vertices to place rocks along the shore
-for (wx, wz, tx, tz) in left_bank_vertices:
-    # Place 1-2 rocks near this bank vertex
-    for _ in range(rng_banks.randint(1, 2)):
-        # Random position between waterline and bank top
-        u = rng_banks.uniform(-0.3, 1.0)  # -0.3 = slightly in water, 1.0 = at bank top
-        rx = wx + (tx - wx) * u
-        rz = wz + (tz - wz) * u
-        # Height: at waterline if u < 0, otherwise on slope
-        ry = max(0.0, (y_river + bank_rise * 0.6) * u) if u > 0 else y_river - 0.05
-        rock_scale = rng_banks.uniform(0.15, 0.35)
-        # Rock base (dark grey-green)
-        disc("bank_rock", rx, ry, rz, rock_scale, rock_scale * 0.6, 8)
-        # Mossy top (slightly smaller, higher)
-        disc("bank_rock_moss", rx, ry + rock_scale * 0.15, rz, rock_scale * 0.7, rock_scale * 0.4, 6)
 
-for (wx, wz, tx, tz) in right_bank_vertices:
-    for _ in range(rng_banks.randint(1, 2)):
-        u = rng_banks.uniform(-0.3, 1.0)
-        rx = wx + (tx - wx) * u
-        rz = wz + (tz - wz) * u
-        ry = max(0.0, (y_river + bank_rise * 0.6) * u) if u > 0 else y_river - 0.05
-        rock_scale = rng_banks.uniform(0.15, 0.35)
-        disc("bank_rock", rx, ry, rz, rock_scale, rock_scale * 0.6, 8)
-        disc("bank_rock_moss", rx, ry + rock_scale * 0.15, rz, rock_scale * 0.7, rock_scale * 0.4, 6)
+def leaf_mass(x, y, z, r, n, size, rng, mats=LEAF_MATS):
+    clump(x, y, z, r, n, size, rng.choice(mats), rng=rng)
 
-# ------------------------------------------------------------------ Jungle trees and foliage along river banks
-# Large jungle trees with buttress roots, vines, dense canopy
-# Place trees along both banks
 
-def place_jungle_tree(cx, cz, scale=1.0, rng=None, trunk_scale=1.0):
-    """Place a large jungle tree at (cx, cz) with given scale."""
-    rng = rng or random
-    # Buttress roots at base - use poly directly for 3D roots
-    for angle in [0, 1.5, 3.0, 4.5]:
-        rx = cx + math.cos(angle) * 0.8 * scale
-        rz = cz + math.sin(angle) * 0.8 * scale
-        poly("jungle_bark", [(cx - 0.3*scale, 0, cz - 0.3*scale), (cx + 0.3*scale, 0, cz + 0.3*scale),
-                              (rx + 0.15*scale, 0.5, rz + 0.15*scale), (rx - 0.15*scale, 0.5, rz - 0.15*scale)])
+if FEATURES["walls"]:
+    for side, sgn in (("L", 1.0), ("R", -1.0)):
+        for s in np.arange(4.0 if side == "L" else 6.5, 32.0, 1.15):
+            cx, cz, nx, nz = river_frame(float(s))
+            hw = river_hw(float(s))
+            for layer in range(2):
+                out = hw + 1.2 + layer * 1.6 + rng_walls.uniform(0.0, 0.8)
+                x, z = cx + sgn * nx * out, cz + sgn * nz * out
+                y = rng_walls.uniform(0.7, 1.6) + layer * 0.9 + 0.03 * s
+                r = rng_walls.uniform(0.8, 1.4) + 0.02 * s
+                if hits_gap((x, y, z), r):
+                    continue
+                leaf_mass(x, y, z, r, int(70 + 10 * r), 0.16 + 0.012 * s, rng_walls)
+            # a mid tree trunk every few steps, set back behind the wall
+            if rng_walls.random() < 0.35:
+                out = hw + 2.4 + rng_walls.uniform(0.0, 1.5)
+                trunk(cx + sgn * nx * out, cz + sgn * nz * out,
+                      [(0.0, 0.0, 0.2), (0.1, 3.0, 0.15), (0.0, 7.0, 0.1)], rng=rng_walls)
 
-    # Main trunk - slight lean, using limb (which works in XY at constant z)
-    lean_x = rng.uniform(-0.3, 0.3) * scale
-    lean_z = rng.uniform(-0.3, 0.3) * scale
-    trunk_pts = [
-        (cx, 0, 0.4*scale*trunk_scale),
-        (cx + lean_x*0.2, 2.0*scale, 0.25*scale*trunk_scale),
-        (cx + lean_x*0.5, 4.5*scale, 0.15*scale*trunk_scale),
-        (cx + lean_x, 7.0*scale, 0.08*scale*trunk_scale),
-    ]
-    limb(trunk_pts, cz, "jungle_bark")
+# ------------------------------------------------------------------ canopy closing the top of the frame
+if FEATURES["canopy"]:
+    tries = 0
+    placed = 0
+    while placed < 95 and tries < 3000:
+        tries += 1
+        depth = rng_canopy.uniform(4.5, 30.0)
+        fx = rng_canopy.uniform(-1.25, 1.25)
+        fy = rng_canopy.uniform(0.62, 1.15)                       # upper part of the frame
+        y = CAM[1] + depth * (math.tan(math.atan(_F[1] / math.hypot(_F[0], _F[2]))) + fy * TAN_V)
+        p = at_frame(fx, y, depth)
+        r = 0.6 + 0.11 * depth
+        if hits_gap(p, r * 0.9):
+            continue
+        leaf_mass(p[0], p[1], p[2], r, int(90 + 12 * r), 0.18 + 0.03 * depth, rng_canopy)
+        placed += 1
 
-    # Canopy clumps - outer (lighter) and inner (darker)
-    if FEATURES["canopy"]:
-        canopy_base_y = 7.0 * scale
-        canopy_radius = 3.5 * scale
-        n_outer = int(800 * scale**2)
-        n_inner = int(500 * scale**2)
+# ------------------------------------------------------------------ far jungle masses (river disappears into green mist)
+if FEATURES["far"]:
+    for k in range(40):
+        depth = rng_far.uniform(28.0, 44.0)
+        fx = rng_far.uniform(-1.2, 1.0)
+        p = at_frame(fx, 0.0, depth)
+        s_here = -p[2]
+        if abs(p[0] - river_x(s_here)) < river_hw(s_here) * 0.6 and rng_far.random() < 0.6:
+            continue                                               # keep the far river mostly open
+        h = rng_far.uniform(1.5, 5.5)
+        mat = "far1" if depth < 33 else ("far2" if depth < 38 else "far3")
+        clump(p[0], h, p[2], rng_far.uniform(1.6, 3.2), 70, 0.9, mat, rng=rng_far)
 
-        clump(cx, canopy_base_y, cz, canopy_radius, n_outer, 0.25*scale, "jungle_leaf", rng=rng)
-        clump(cx, canopy_base_y + 0.5*scale, cz, canopy_radius*0.8, n_inner, 0.2*scale, "jungle_leafDeep", rng=rng)
-        clump(cx, canopy_base_y + 1.5*scale, cz, canopy_radius*0.6, int(300*scale**2), 0.15*scale, "jungle_leafHi", rng=rng)
+# ------------------------------------------------------------------ lights and camera
+nodes.append({"name": "sun", "type": "light", "shape": "sun", "translation": JUNGLE_STYLE["sun_translation"],
+              "target": [0, 0, 0], "energy": JUNGLE_STYLE["sun_energy"], "angle": 0.01})
+nodes.append({"name": "sky", "type": "light", "shape": "environment", "energy": JUNGLE_STYLE["sky_energy"],
+              "material": {"program": "sky", "inputs": {
+                  "top": C(P["sky_top"]), "low": C(P["sky_low"]),
+                  "white": C(P["sky_white"]), "shade": C(P["sky_shade"])}}})
+nodes.append({"name": "cam", "type": "camera", "translation": CAM.tolist(), "target": TARGET.tolist(),
+              "material": {"program": "std/camera", "inputs": {"lens": LENS}}})
 
-    # Vines hanging from canopy - use poly directly for 3D vines
-    if FEATURES["vines"]:
-        for _ in range(int(30*scale)):
-            vx = cx + rng.uniform(-canopy_radius*0.9, canopy_radius*0.9)
-            vz = cz + rng.uniform(-canopy_radius*0.9, canopy_radius*0.9)
-            vy_start = canopy_base_y + rng.uniform(-1.0, 1.5)*scale
-            vine_len = rng.uniform(3.0, 6.0)*scale
-            vx1 = vx + rng.uniform(-0.2, 0.2)*scale
-            vz1 = vz + rng.uniform(-0.2, 0.2)*scale
-            vy1 = vy_start - vine_len*0.5
-            vx2 = vx + rng.uniform(-0.3, 0.3)*scale
-            vz2 = vz + rng.uniform(-0.3, 0.3)*scale
-            vy2 = vy_start - vine_len
-            w0, w1, w2 = 0.02*scale, 0.015*scale, 0.01*scale
-            poly("jungle_vine", [(vx-w0, vy_start, vz-w0), (vx+w0, vy_start, vz+w0),
-                                  (vx1+w1, vy1, vz1+w1), (vx1-w1, vy1, vz1-w1)])
-            poly("jungle_vine", [(vx1-w1, vy1, vz1-w1), (vx1+w1, vy1, vz1+w1),
-                                  (vx2+w2, vy2, vz2+w2), (vx2-w2, vy2, vz2-w2)])
-
-# Place trees along river banks (left and right) - set back at least 1.5 units from water
-if FEATURES["trees"]:
-    # ===== ONE HUGE TRUNK: fills left third of frame, 3 units ahead of camera along view =====
-    # Camera at (-6.5, 0.6, 4.0), target (-4.8, 0.5, -2.0)
-    # View dir = target - cam = [1.7, -0.1, -6.0], unit ≈ [0.272, -0.016, -0.962]
-    # Left vector (up × view) = [-0.962, 0, -0.272] (unit)
-    # At 3 units ahead: cam + 3*view = [-5.684, 0.552, 1.114]
-    # Frame width at 3 units = 2*3*tan(27°) ≈ 3.06 (spans -1.53 to +1.53)
-    # Huge trunk: center at -1.05 in frame coords → +1.05 along left vector
-    # Position = [-5.684, 0.552, 1.114] + 1.05*[-0.962, 0, -0.272] = [-6.694, 0.552, 0.828]
-    # Distance from cam ≈ 3.18, trunk radius at cam height ~0.55 (trunk_scale=0.92)
-    # Span at cam height: -1.05 ± 0.55 → [-1.6, -0.5] (left third only)
-    # Roots flare to 0.48 world at base → frame ±0.45 at 3.18 → rightmost root at -0.6 (> -0.3 OK)
-    huge_trunk_x = -6.694
-    huge_trunk_z = 0.828
-    place_jungle_tree(huge_trunk_x, huge_trunk_z, scale=1.6, trunk_scale=0.92, rng=rng_trees)
-
-    # ===== SLIM TRUNK: right frame edge, center at +1.35 in frame coords =====
-    # Frame right edge at 3 units = +1.53, so +1.35 frames the edge
-    # Center at +1.35 in frame coords → -1.35 along left vector
-    # Position = [-5.684, 0.552, 1.114] - 1.35*[-0.962, 0, -0.272] = [-4.385, 0.552, 1.481]
-    # Distance from cam ≈ 3.29, trunk radius at cam height ~0.165 (scale=0.8, trunk_scale=0.6)
-    # Span at cam height: +1.35 ± 0.165 → [1.185, 1.515] (frames right edge, not over river)
-    slim_trunk_x = -4.385
-    slim_trunk_z = 1.481
-    place_jungle_tree(slim_trunk_x, slim_trunk_z, scale=0.8, trunk_scale=0.6, rng=rng_trees)
-
-    # ===== DENSE FOLIAGE WALLS on both banks (replace far background trees) =====
-    # Left bank foliage wall
-    for i in range(25):
-        t = 0.08 + i * 0.035  # from near to far
-        cx, cz = river_centerline(t)
-        w = river_width(t) / 2.0
-        cx2, cz2 = river_centerline(t + 0.01)
-        tx, tz = cx2 - cx, cz2 - cz
-        length = math.hypot(tx, tz)
-        nx, nz = -tz/length, tx/length if length > 0 else (0, 1)
-        # Dense wall on left bank
-        tree_x = cx - nx * (w + 1.5 + rng_trees.uniform(0, 2.5))
-        tree_z = cz - nz * (w + 1.5 + rng_trees.uniform(0, 2.5))
-        place_jungle_tree(tree_x, tree_z, rng_trees.uniform(0.6, 1.1), rng=rng_trees)
-
-    # Right bank foliage wall
-    for i in range(20):
-        t = 0.1 + i * 0.04
-        cx, cz = river_centerline(t)
-        w = river_width(t) / 2.0
-        cx2, cz2 = river_centerline(t + 0.01)
-        tx, tz = cx2 - cx, cz2 - cz
-        length = math.hypot(tx, tz)
-        nx, nz = -tz/length, tx/length if length > 0 else (0, 1)
-        tree_x = cx + nx * (w + 1.5 + rng_trees.uniform(0, 2.5))
-        tree_z = cz + nz * (w + 1.5 + rng_trees.uniform(0, 2.5))
-        place_jungle_tree(tree_x, tree_z, rng_trees.uniform(0.6, 1.1), rng=rng_trees)
-
-    # ===== FAR JUNGLE MASSES: river disappears into dense jungle mist (no open plain) =====
-    for i in range(30):
-        t = 0.45 + i * 0.018  # far distance
-        cx, cz = river_centerline(t)
-        w = river_width(t) / 2.0
-        cx2, cz2 = river_centerline(t + 0.01)
-        tx, tz = cx2 - cx, cz2 - cz
-        length = math.hypot(tx, tz)
-        nx, nz = -tz/length, tx/length if length > 0 else (0, 1)
-        # Both sides, dense, smaller scale for depth
-        side = rng_trees.choice([-1, 1])
-        tree_x = cx + side * nx * (w + 3.0 + rng_trees.uniform(0, 6.0))
-        tree_z = cz + side * nz * (w + 3.0 + rng_trees.uniform(0, 6.0))
-        place_jungle_tree(tree_x, tree_z, rng_trees.uniform(0.3, 0.55), rng=rng_trees)
-
-    # ===== CANOPY CLOSURE: extend canopy clumps to cover entire top of frame,
-    # leaving one glowing gap upper-centre above far river =====
-    # Large canopy sheets spanning across the river at multiple distances
-    if FEATURES["canopy"]:
-        # Near canopy (left side, over huge trunk)
-        clump(huge_trunk_x, 11.0, huge_trunk_z, 6.0, 2000, 0.3, "jungle_leafDeep", rng=rng_trees)
-        clump(huge_trunk_x, 12.0, huge_trunk_z, 5.0, 1200, 0.25, "jungle_leaf", rng=rng_trees)
-
-        # Mid canopy (spanning across river)
-        clump(-5.0, 10.0, -5.0, 8.0, 2500, 0.35, "jungle_leafDeep", rng=rng_trees)
-        clump(-5.0, 11.5, -5.0, 7.0, 1800, 0.3, "jungle_leaf", rng=rng_trees)
-        clump(-5.0, 13.0, -5.0, 6.0, 1000, 0.25, "jungle_leafHi", rng=rng_trees)
-
-        # Far canopy (above vanishing point) - leave gap at upper-centre
-        # Gap will be around x=-7, y=14-16, z=-15 (above far river bend)
-        clump(-10.0, 12.0, -12.0, 5.0, 1500, 0.3, "jungle_leafDeep", rng=rng_trees)
-        clump(-4.0, 12.0, -12.0, 5.0, 1500, 0.3, "jungle_leafDeep", rng=rng_trees)
-        # Gap centre: skip clump at x=-7, y=14-16, z=-15
-        clump(-13.0, 13.0, -18.0, 4.0, 800, 0.25, "jungle_leaf", rng=rng_trees)
-        clump(-1.0, 13.0, -18.0, 4.0, 800, 0.25, "jungle_leaf", rng=rng_trees)
-
-# ------------------------------------------------------------------ Foreground foliage on left bank (camera side)
-# Dense undergrowth, ferns, large leaves near camera
-if FEATURES["foreground_foliage"]:
-    for i in range(40):
-        # Near camera on left bank
-        t = rng_foliage.uniform(0.0, 0.15)
-        cx, cz = river_centerline(t)
-        w = river_width(t) / 2.0
-        cx2, cz2 = river_centerline(t + 0.01)
-        tx, tz = cx2 - cx, cz2 - cz
-        length = math.hypot(tx, tz)
-        nx, nz = -tz/length, tx/length if length > 0 else (0, 1)
-        # On left bank, between camera and river
-        fx = cx - nx * (w + rng_foliage.uniform(-1.0, 4.0))
-        fz = cz - nz * (w + rng_foliage.uniform(-1.0, 4.0))
-
-        # Clump of large foreground leaves
-        clump(fx, rng_foliage.uniform(0.1, 0.5), fz,
-              rng_foliage.uniform(0.5, 1.2),
-              rng_foliage.randint(15, 30),
-              rng_foliage.uniform(0.15, 0.35),
-              "jungle_fg", rng=rng_foliage)
-
-# ------------------------------------------------------------------ Flower accents along banks
-if FEATURES["flowers"]:
-    for i in range(60):
-        t = rng_details.uniform(0.0, 0.8)
-        cx, cz = river_centerline(t)
-        w = river_width(t) / 2.0
-        cx2, cz2 = river_centerline(t + 0.01)
-        tx, tz = cx2 - cx, cz2 - cz
-        length = math.hypot(tx, tz)
-        nx, nz = -tz/length, tx/length if length > 0 else (0, 1)
-        side = rng_details.choice([-1, 1])
-        fx = cx + side * nx * (w + 0.5 + rng_details.uniform(0, 2.0))
-        fz = cz + side * nz * (w + 0.5 + rng_details.uniform(0, 2.0))
-
-        # Small flower cluster
-        mat = rng_details.choice(["jungle_white", "jungle_yellow", "jungle_pink"])
-        for _ in range(rng_details.randint(3, 6)):
-            disc(mat,
-                 fx + rng_details.uniform(-0.15, 0.15),
-                 rng_details.uniform(0.1, 0.35),
-                 fz + rng_details.uniform(-0.15, 0.15),
-                 0.025, 0.02, 6)
-
-# ------------------------------------------------------------------ Lighting: jungle mood (overridden from STYLE)
-nodes.append({
-    "name": "sun",
-    "type": "light",
-    "shape": "sun",
-    "translation": JUNGLE_STYLE["sun_translation"],
-    "target": [0, 0, 0],
-    "energy": JUNGLE_STYLE["sun_energy"],
-    "angle": 0.01,
-})
-
-nodes.append({
-    "name": "sky",
-    "type": "light",
-    "shape": "environment",
-    "energy": 1,
-    "material": {"program": "sky", "inputs": {
-        "top": C(JUNGLE_PALETTE["sky_top"]),
-        "low": C(JUNGLE_PALETTE["sky_low"]),
-        "white": C(JUNGLE_PALETTE["sky_white"]),
-        "shade": C(JUNGLE_PALETTE["sky_shade"]),
-    }}}
-)
-
-# ------------------------------------------------------------------ Camera
-nodes.append({
-    "name": "cam",
-    "type": "camera",
-    "translation": CAM.tolist(),
-    "target": TARGET.tolist(),
-    "material": {"program": "std/camera", "inputs": {"lens": 35}},
-})
-
-# ------------------------------------------------------------------ Animation tracks
-times = [i/FPS for i in range(FPS*DUR+1)]
+# ------------------------------------------------------------------ animation: a very slow push forward
+times = [i / FPS for i in range(FPS * DUR + 1)]
 tracks = []
 
+
 def track(node, prop, fn):
-    tracks.append({
-        "path": ["nodes", node, prop],
-        "keys": [[round(t, 5), [round(float(v), 5) for v in fn(t)]] for t in times]
-    })
+    tracks.append({"path": ["nodes", node, prop],
+                   "keys": [[round(t, 5), [round(float(v), 5) for v in fn(t)]] for t in times]})
 
-# Gentle camera drift along river
-def cam_drift(t):
-    # Slow drift forward along river curve
+
+def push(t):
     u = t / DUR
-    u = u * u * (3 - 2*u)  # smoothstep
-    # Move from start position slightly forward
-    progress = u * 3.0  # move ~3 units along river
-    # Sample river centerline at progress
-    cx, cz = river_centerline(progress / 28.0)  # normalize
-    return [cx - 2.0, 1.2 + 0.1 * math.sin(t * 0.5), cz + 1.0]
+    return 0.45 * u * u * (3 - 2 * u)
 
-track("cam", "translation", cam_drift)
 
-# Subtle target drift
-def target_drift(t):
-    u = t / DUR
-    u = u * u * (3 - 2*u)
-    progress = u * 3.0
-    cx, cz = river_centerline(progress / 28.0)
-    return [cx + 2.0, 1.0, cz - 10.0]
+track("cam", "translation", lambda t: (CAM + _F * push(t) + np.array([0, 0.015 * math.sin(t * 0.6), 0])).tolist())
+track("cam", "target", lambda t: (TARGET + _F * push(t)).tolist())
 
-track("cam", "target", target_drift)
-
-# ------------------------------------------------------------------ Write scene
+# ------------------------------------------------------------------ write scene
 write_scene(OUT, GEO, programs, materials, buffers, geometry, nodes, tracks, DUR, FPS, [1280, 720])
 
-# ------------------------------------------------------------------ Render / sound modes
+# kit only turns shadows off for ghibli.py's leaf names, so do it here for the jungle leaves
+import json
+_scene_path = os.path.join(OUT, "ghibli.json")
+with open(_scene_path) as fh:
+    _scene = json.load(fh)
+for _n in _scene["nodes"]:
+    if _n.get("type") == "mesh" and _n.get("materials", [None])[0] in NO_SHADOW:
+        _n["visible_shadow"] = False
+with open(_scene_path, "w") as fh:
+    json.dump(_scene, fh)
+
+# ------------------------------------------------------------------ render / sound
 VORK = os.environ.get("VORK_BIN")
 STILL = os.environ.get("STILL")
-
 if not VORK:
     print("Scene generated. Rendering skipped: VORK_BIN is not set.", flush=True)
     raise SystemExit(0)
-
 if STILL:
-    # STILL quick-render at 960x540
     render_scene(VORK, OUT, profile="std/final", resolution="960x540", at=STILL, out_file="/content/still.png")
     raise SystemExit(0)
 
-# Full render at scene resolution (1280x720)
 silent_mp4 = render_scene(VORK, OUT, profile="std/final")
 
-# ------------------------------------------------------------------ Sound: soft river-and-birds ambience
 SR = 44100
 N = SR * DUR
 mix = np.zeros((N, 2))
 rng = np.random.default_rng(7)
-
 t_arr = np.arange(N) / SR
 for ch in (0, 1):
-    # Gentle river flow - low frequency rumble
-    w = smooth(smooth(rng.standard_normal(N), 60), 100)
+    w = smooth(smooth(rng.standard_normal(N), 60), 100)          # river flow
     w /= np.abs(w).max() + 1e-9
-    mix[:, ch] += w * 0.05 * (0.7 + 0.3 * np.sin(2*np.pi*0.15*t_arr + ch))
-
-    # Wind through jungle canopy
-    w2 = smooth(smooth(rng.standard_normal(N), 80), 150)
+    mix[:, ch] += w * 0.05 * (0.7 + 0.3 * np.sin(2 * np.pi * 0.15 * t_arr + ch))
+    w2 = smooth(smooth(rng.standard_normal(N), 80), 150)         # breeze in the canopy
     w2 /= np.abs(w2).max() + 1e-9
-    mix[:, ch] += w2 * 0.03 * (0.8 + 0.2 * np.sin(2*np.pi*0.08*t_arr + ch))
-
-# Bird calls - occasional, soft
-for at, pan in [(1.2, -0.5), (3.8, 0.6), (5.5, -0.3), (7.1, 0.4), (8.9, -0.6)]:
+    mix[:, ch] += w2 * 0.03 * (0.8 + 0.2 * np.sin(2 * np.pi * 0.08 * t_arr + ch))
+for at, pan in [(1.2, -0.5), (3.8, 0.6), (5.5, -0.3), (7.1, 0.4), (8.9, -0.6)]:   # birds
     for k in range(int(rng.integers(1, 4))):
-        u = np.arange(int(0.12*SR))/SR
-        f = rng.uniform(1800, 2800) + 4000*u*rng.choice([-1, 1])
-        chirp = np.sin(2*np.pi*np.cumsum(f)/SR) * np.sin(np.pi*u/0.12)**2
-        add_sound(mix, chirp, at + k*0.18, pan, 0.07, SR)
-
-# Water droplets / splashes - occasional
-for at in [0.8, 2.3, 4.1, 6.7, 9.2]:
-    u = np.arange(int(0.08*SR))/SR
-    drop = np.sin(2*np.pi*800*u) * np.exp(-u/0.02) * np.sin(np.pi*u/0.08)**2
+        u = np.arange(int(0.12 * SR)) / SR
+        f = rng.uniform(1800, 2800) + 4000 * u * rng.choice([-1, 1])
+        chirp = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.sin(np.pi * u / 0.12) ** 2
+        add_sound(mix, chirp, at + k * 0.18, pan, 0.07, SR)
+for at in [0.8, 2.3, 4.1, 6.7, 9.2]:                             # water drops
+    u = np.arange(int(0.08 * SR)) / SR
+    drop = np.sin(2 * np.pi * 800 * u) * np.exp(-u / 0.02) * np.sin(np.pi * u / 0.08) ** 2
     add_sound(mix, drop, at, rng.uniform(-0.4, 0.4), 0.05, SR)
-
-fade = np.minimum(1, t_arr/0.5) * np.minimum(1, (DUR-t_arr)/1.0)
+fade = np.minimum(1, t_arr / 0.5) * np.minimum(1, (DUR - t_arr) / 1.0)
 mix *= fade[:, None]
 write_wav(mix, os.path.join(OUT, "sound.wav"), SR)
-
-merge_audio_video(silent_mp4, os.path.join(OUT, "sound.wav"), os.path.join(OUT, "ghibli_shot1.mp4"))
+merge_audio_video(silent_mp4, os.path.join(OUT, "sound.wav"), os.path.join(OUT, "jungle.mp4"))
