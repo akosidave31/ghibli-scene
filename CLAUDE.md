@@ -33,3 +33,15 @@ When I say "fix the system": look back over this session for errors, wrong edits
 - Objects must stay at least 0.5 units from the girl's walk path and the stone path.
 - Check framing with the lens field of view (35mm: about 54 degrees across, 32 degrees up and down) at the object's distance from the camera.
 - Foreground framing plants cover at most about 20% of the frame width per side, with tops in the bottom third.
+## scene_farm.py (mountain farm)
+- Story: a farmer feeds his chickens beside his bahay kubo. Concept image: refs/farm_concept.webp.
+- FEATURES dict at the top turns parts on and off. Colours live only in FARM_PALETTE (hex, used through C()). Sun and sky are in FARM_STYLE.
+- Order of sections: ground and dirt yard, terraces (rings around HILL_C), far layers (ridge()), trees (pine, small_pine, banana), grass, kubo (KUBO, box6, hip_roof), coop (COOP), chickens (CHICKENS list, chicken() builds a body group and a head group), farmer (FARMER, SHOULDER, FARMER_NODES, ARM_NODES), throw (ARM_KEYS, RELEASES, CORN), lights and camera, tracks (camera push, arm, corn, chickens), write_scene, then the post-pass (NO_SHADOW and node translations), then render.
+- Keep the post-pass right after write_scene. Every track must name a node that exists (m_<material>).
+
+Lessons:
+- Dark things near the camera (door/window openings, eyes, hair) use the flat_pure program. flat adds a pale haze to near objects and toon shade gets the blue-grey shadow tint, so both turn dark colours grey.
+- kit.write_scene only turns off shadows for ghibli.py's material names. Each scene turns off its own after write_scene with a NO_SHADOW list.
+- Big leaves near the camera (banana, pine) cast long shadows that can put a character in shade. Put them in NO_SHADOW when the character must be in sunlight.
+- Anything that moves on its own (a chicken, its head, an arm, a handful of corn) gets its own materials, so it becomes its own node m_<material>. Build it around its pivot at (0,0,0) and set the node translation after write_scene.
+- A scene that needs a different shadow tint swaps it in its own copy of the programs, never in style.py.
