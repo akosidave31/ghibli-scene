@@ -127,16 +127,24 @@ def look_pass(img, maps):
     return (np.clip(im, 0, 1) * 255).astype(np.uint8)
 
 
-def paint_image(src, dst, size=4, look=False):
-    """Soft oil-paint pass (and optional look pass) on one image (OpenCV xphoto, Colab only)."""
+def bleed_pass(img):
+    """Colour bleed: edge-preserving smoothing that melts neighbouring colours into soft gradients."""
+    import cv2
+    return cv2.edgePreservingFilter(img, flags=1, sigma_s=30, sigma_r=0.25)
+
+
+def paint_image(src, dst, size=4, look=False, bleed=False):
+    """Oil paint, optional colour bleed, optional look pass on one image (OpenCV, Colab only)."""
     import cv2
     img = cv2.xphoto.oilPainting(cv2.imread(src), size, 1)
+    if bleed:
+        img = bleed_pass(img)
     if look:
         img = look_pass(img, _look_maps(*img.shape[:2]))
     cv2.imwrite(dst, img)
 
 
-def paint_video(src, dst, size=4, look=False):
+def paint_video(src, dst, size=4, look=False, bleed=False):
     """Soft oil-paint pass on every frame of a video, re-encoded with ffmpeg (Colab only)."""
     import cv2
     cap = cv2.VideoCapture(src)
@@ -153,6 +161,8 @@ def paint_video(src, dst, size=4, look=False):
         if not ok:
             break
         out = cv2.xphoto.oilPainting(frame, size, 1)
+        if bleed:
+            out = bleed_pass(out)
         if look:
             out = look_pass(out, maps)
         ff.stdin.write(out.tobytes())
@@ -189,7 +199,7 @@ def write_scene(OUT, GEO, programs, materials, buffers, geometry, nodes, tracks,
     print("scene written", flush=True)
 
 
-def render_scene(VORK, OUT, profile="std/final", resolution=None, at=None, out_file=None, paint=0, look=False):
+def render_scene(VORK, OUT, profile="std/final", resolution=None, at=None, out_file=None, paint=0, look=False, bleed=False):
     """Run vork render. Returns the output video path."""
     scene_json = os.path.join(OUT, "ghibli.json")
     if at:  # STILL quick-render branch
@@ -197,7 +207,7 @@ def render_scene(VORK, OUT, profile="std/final", resolution=None, at=None, out_f
         subprocess.run([VORK, "render", scene_json, "--profile", profile, "--at", at,
                         "--set", f"resolution={resolution}", "--out", out], check=True)
         if paint:
-            paint_image(out, out, paint, look)
+            paint_image(out, out, paint, look, bleed)
         print("STILL DONE", flush=True)
         raise SystemExit(0)
 
@@ -206,7 +216,7 @@ def render_scene(VORK, OUT, profile="std/final", resolution=None, at=None, out_f
     if paint:
         raw = os.path.join(OUT, "ghibli_raw.mp4")
         subprocess.run([VORK, "render", scene_json, "--profile", profile, "--out", raw], check=True)
-        paint_video(raw, out, paint, look)
+        paint_video(raw, out, paint, look, bleed)
     else:
         subprocess.run([VORK, "render", scene_json, "--profile", profile, "--out", out], check=True)
     return out
