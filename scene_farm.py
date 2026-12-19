@@ -127,8 +127,15 @@ for n, a in [("grass_a", 0.05), ("grass_b", 0.05), ("banana", 0.012), ("banana_d
     materials[n]["inputs"]["sway"] = a
 for n in ("banana", "banana_dark", "pine", "tree_mid", "terrace", "grass_b"):
     materials[n]["inputs"]["hi"] = 1.0
-for n in ("hill_mid", "hill_right", "mtn_near", "mtn_far", "mtn_farthest", "mist", "mist_low", "mist_far", "mist_far_low"):
-    flat(n, P[n])
+flat("mtn_farthest", P["mtn_farthest"], P["sky_low"], 12)
+flat("mtn_far", P["mtn_far"], P["sky_low"], 14)
+flat("mtn_near", P["mtn_near"], P["mist_low"], 12)
+flat("hill_mid", P["hill_mid"], P["mist_low"], 6)
+flat("hill_right", P["hill_right"], P["mist_low"], 4)
+flat("mist", P["mist"])
+flat("mist_low", P["mist_low"])
+flat("mist_far", P["mist_far"])
+flat("mist_far_low", P["mist_far_low"])
 
 # ------------------------------------------------------------------ helpers
 def fan(m, cx, y, cz, pts):
@@ -220,16 +227,9 @@ if FEATURES["mountains"]:
     ridge("mtn_far", -110.0, -120, 130, -2.0,
           lambda x: 4.0 + 13.0 * math.exp(-((x + 22) / 20) ** 2) + 9.0 * math.exp(-((x - 60) / 25) ** 2)
           + 0.6 * math.sin(x * 0.4))
-if FEATURES["mist"]:
-    ridge("mist_far", -95.0, -120, 130, -2.0, lambda x: 6.5 + 0.8 * math.sin(x * 0.07) + 0.4 * math.sin(x * 0.23))
-    ridge("mist_far_low", -94.0, -120, 130, -2.0, lambda x: 4.8 + 0.6 * math.sin(x * 0.09 + 1.0))
-if FEATURES["mountains"]:
     ridge("mtn_near", -70.0, -90, 95, -2.0,
           lambda x: 3.0 + 13.0 * math.exp(-((x - 6.5) / 20) ** 2) + 5.0 * math.exp(-((x + 35) / 16) ** 2)
           + 0.5 * math.sin(x * 0.5) + 0.3 * math.sin(x * 1.3))
-if FEATURES["mist"]:
-    ridge("mist", -52.0, -90, 95, -2.0, lambda x: 3.2 + 0.7 * math.sin(x * 0.09) + 0.4 * math.sin(x * 0.31))
-    ridge("mist_low", -51.0, -90, 95, -2.0, lambda x: 2.0 + 0.5 * math.sin(x * 0.12 + 2.0))
 if FEATURES["hills"]:
     ridge("hill_mid", -34.0, -50, 3, -1.0,
           lambda x: 1.0 + 6.0 / (1.0 + math.exp((x + 9.0) / 4.5)) + 0.35 * math.sin(x * 0.8))
